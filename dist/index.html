@@ -89,6 +89,34 @@
         </form>
       </section>
 
+      <section class="view" data-view-panel="assign" aria-labelledby="assign-heading">
+        <section class="assign-layout">
+          <section class="member-panel panel">
+            <div class="panel-heading">
+              <div><span class="status-label">Stage 3 · Players</span><h1 id="assign-heading">Assign partnerships</h1><p>Add players to this browser, select two names, then choose their pair number.</p></div>
+              <span class="count-badge" id="member-count">0 players</span>
+            </div>
+            <form class="add-member" id="member-form">
+              <label class="field"><span>Player name</span><input id="member-name" type="text" maxlength="80" autocomplete="off" placeholder="Enter a player’s name" required></label>
+              <button class="primary-button" type="submit">Add Player</button>
+            </form>
+            <p class="form-message" id="member-message" role="alert" aria-live="polite"></p>
+            <div class="member-list" id="member-list" aria-label="Player list"></div>
+          </section>
+
+          <section class="pair-panel panel">
+            <div class="panel-heading compact"><div><span class="eyebrow">PAIR NUMBERS</span><h2 id="pair-heading">Prepare a session first</h2></div><button class="text-button" id="clear-selections" type="button">Clear selection</button></div>
+            <div class="selected-strip" id="selected-strip">Select exactly two available players.</div>
+            <div class="pair-grid" id="pair-grid"></div>
+            <div class="assignment-actions">
+              <p id="assignment-progress">No session prepared.</p>
+              <button class="primary-button" id="save-assignments" type="button">Save Assignments</button>
+            </div>
+            <p class="form-message" id="assignment-message" role="alert" aria-live="polite"></p>
+          </section>
+        </section>
+      </section>
+
       <section class="view" data-view-panel="placeholder">
         <section class="placeholder panel"><span class="status-label">Later stage</span><h1 id="placeholder-title">Coming next</h1><p id="placeholder-copy">This part of the browser workflow will be connected in a later stage.</p><button class="primary-button" type="button" data-new-session>Prepare a Session</button></section>
       </section>
