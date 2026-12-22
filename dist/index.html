@@ -11,82 +11,89 @@
 <body>
   <div class="app-shell">
     <header class="topbar">
-      <a class="brand" href="#" aria-label="FireAnt Web home">
+      <a class="brand" href="#" data-view-link="home" aria-label="FireAnt Web home">
         <span class="eyebrow">DUPLICATE BRIDGE SCORER</span>
         <span class="brand-name"><span aria-hidden="true">♣</span> FireAnt</span>
       </a>
-
       <nav class="primary-nav" aria-label="Main navigation">
         <button class="nav-button is-active" type="button" data-view="home">Home</button>
         <button class="nav-button" type="button" data-view="assign">Assign</button>
         <button class="nav-button" type="button" data-view="tcards">tCards</button>
         <button class="nav-button" type="button" data-view="icards">iCards</button>
         <button class="nav-button" type="button" data-view="scoring">Scoring</button>
-        <button class="new-session-button" type="button">New Session</button>
+        <button class="new-session-button" type="button" data-new-session>New Session</button>
       </nav>
     </header>
 
     <main class="workspace">
-      <section class="hero panel">
-        <div>
-          <span class="status-label">Stage 1 · Browser foundation</span>
-          <h1>Run a bridge session from setup to final results.</h1>
-          <p>
-            FireAnt Web will bring the Mac app’s scoring workflow to desktop browsers
-            while keeping the original macOS version independent and unchanged.
-          </p>
-        </div>
-        <div class="hero-actions">
-          <button class="primary-button" type="button">Prepare a Session</button>
-          <span class="availability">Session tools arrive in Stage 2</span>
-        </div>
+      <section class="view is-visible" data-view-panel="home">
+        <section class="hero panel">
+          <div><span class="status-label">Stage 2 · Session preparation</span><h1>Run a bridge session from setup to final results.</h1><p>FireAnt Web brings the Mac app’s scoring workflow to desktop browsers while keeping the original macOS version independent and unchanged.</p></div>
+          <div class="hero-actions"><button class="primary-button" type="button" data-new-session>Prepare a Session</button><span class="availability" id="session-status">No browser session prepared</span></div>
+        </section>
+        <section class="content-grid" aria-label="FireAnt workflow">
+          <article class="feature-card panel"><span class="feature-icon" aria-hidden="true">☷</span><div><h2>Prepare the session</h2><p>Howell or Mitchell, tables and boards, Matchpoints or IMPs, partnerships, pair numbers and phantom pairs.</p></div></article>
+          <article class="feature-card panel"><span class="feature-icon" aria-hidden="true">▣</span><div><h2>Guide Howell movements</h2><p>Use table cards or individual pair cards to show tables, directions, opponents, boards and sit-outs.</p></div></article>
+          <article class="feature-card panel"><span class="feature-icon" aria-hidden="true">✎</span><div><h2>Enter the travellers</h2><p>Record contracts and results board by board with movement-aware pair filling and director adjustments.</p></div></article>
+          <article class="feature-card panel"><span class="feature-icon" aria-hidden="true">▥</span><div><h2>Score and publish</h2><p>Calculate results, award Australian masterpoints, review travellers and export session files.</p></div></article>
+        </section>
+        <aside class="stage-panel panel">
+          <div><span class="eyebrow">CURRENT SESSION</span><h2 id="summary-title">Not yet prepared</h2><p id="summary-copy">Choose New Session to set up a duplicate session in this browser.</p></div>
+          <button class="stage-chip" type="button" data-new-session>Prepare Session</button>
+        </aside>
       </section>
 
-      <section class="content-grid" aria-label="FireAnt workflow">
-        <article class="feature-card panel">
-          <span class="feature-icon" aria-hidden="true">☷</span>
-          <div>
-            <h2>Prepare the session</h2>
-            <p>Howell or Mitchell, tables and boards, Matchpoints or IMPs, partnerships, pair numbers and phantom pairs.</p>
-          </div>
-        </article>
-
-        <article class="feature-card panel">
-          <span class="feature-icon" aria-hidden="true">▣</span>
-          <div>
-            <h2>Guide Howell movements</h2>
-            <p>Use table cards or individual pair cards to show tables, directions, opponents, boards and sit-outs.</p>
-          </div>
-        </article>
-
-        <article class="feature-card panel">
-          <span class="feature-icon" aria-hidden="true">✎</span>
-          <div>
-            <h2>Enter the travellers</h2>
-            <p>Record contracts and results board by board with movement-aware pair filling and director adjustments.</p>
-          </div>
-        </article>
-
-        <article class="feature-card panel">
-          <span class="feature-icon" aria-hidden="true">▥</span>
-          <div>
-            <h2>Score and publish</h2>
-            <p>Calculate results, award Australian masterpoints, review travellers and export session files.</p>
-          </div>
-        </article>
+      <section class="view" data-view-panel="setup" aria-labelledby="setup-heading">
+        <form class="setup-layout" id="session-form">
+          <section class="setup-main panel">
+            <div class="section-heading"><span class="status-label">Stage 2</span><h1 id="setup-heading">Prepare the session</h1><p>Set the movement and scoring details before assigning players.</p></div>
+            <fieldset class="form-section">
+              <legend>Movement</legend>
+              <div class="segmented" role="radiogroup" aria-label="Movement">
+                <label><input type="radio" name="movement" value="howell" checked><span>Howell</span></label>
+                <label><input type="radio" name="movement" value="mitchell"><span>Mitchell</span></label>
+              </div>
+              <p class="field-help" id="movement-help">Howell supports 2–6 tables and 2×tables − 1 rounds.</p>
+            </fieldset>
+            <div class="form-grid">
+              <label class="field"><span>Tables</span><select id="tables" name="tables"></select></label>
+              <label class="field"><span>Boards per round</span><select id="boards-per-round" name="boardsPerRound"></select></label>
+              <div class="calculated"><span>Total boards</span><strong id="total-boards">3</strong></div>
+              <div class="calculated"><span>Rounds</span><strong id="rounds">3</strong></div>
+            </div>
+            <fieldset class="form-section">
+              <legend>Scoring</legend>
+              <div class="segmented" role="radiogroup" aria-label="Scoring method">
+                <label><input type="radio" name="scoring" value="matchpoints" checked><span>Matchpoints</span></label>
+                <label><input type="radio" name="scoring" value="imps"><span>IMPs</span></label>
+              </div>
+            </fieldset>
+            <fieldset class="form-section">
+              <legend>Pairs</legend>
+              <label class="toggle-row"><input type="checkbox" id="phantom" name="phantom"><span><strong>One pair missing (phantom)</strong><small id="phantom-help">The highest pair number will be the phantom.</small></span></label>
+            </fieldset>
+            <fieldset class="form-section is-hidden" id="mitchell-options">
+              <legend>Mitchell options</legend>
+              <div class="option-grid">
+                <label class="toggle-row" id="skip-row"><input type="checkbox" id="skip" name="skip"><span><strong>Skip Mitchell</strong><small>Available for even table counts.</small></span></label>
+                <label class="toggle-row" id="relay-row"><input type="checkbox" id="relay" name="relay"><span><strong>Relay (bye stand)</strong><small>Use board sharing for an even-table movement.</small></span></label>
+                <label class="field"><span>Arrow switch round (optional)</span><input id="arrow-switch" name="arrowSwitch" type="number" min="1" inputmode="numeric" placeholder="Round number"></label>
+              </div>
+            </fieldset>
+            <p class="form-message" id="form-message" role="alert" aria-live="polite"></p>
+          </section>
+          <aside class="setup-summary panel">
+            <div><span class="eyebrow">SESSION SUMMARY</span><h2 id="setup-summary-heading">Howell · 2 tables</h2><dl class="summary-list"><div><dt>Rounds</dt><dd id="review-rounds">3</dd></div><div><dt>Boards</dt><dd id="review-boards">3</dd></div><div><dt>Scoring</dt><dd id="review-scoring">Matchpoints</dd></div><div><dt>Pairs</dt><dd id="review-pairs">4</dd></div><div><dt>Phantom</dt><dd id="review-phantom">None</dd></div></dl></div>
+            <div class="summary-actions"><button class="secondary-button" type="button" data-cancel>Cancel</button><button class="primary-button" type="submit">Save and Continue</button></div>
+          </aside>
+        </form>
       </section>
 
-      <aside class="stage-panel panel">
-        <div>
-          <span class="eyebrow">BUILD STATUS</span>
-          <h2>Landscape browser shell</h2>
-          <p>The visual system and responsive desktop layout are ready for the session workflow.</p>
-        </div>
-        <div class="stage-chip">Ready for Stage 2</div>
-      </aside>
+      <section class="view" data-view-panel="placeholder">
+        <section class="placeholder panel"><span class="status-label">Later stage</span><h1 id="placeholder-title">Coming next</h1><p id="placeholder-copy">This part of the browser workflow will be connected in a later stage.</p><button class="primary-button" type="button" data-new-session>Prepare a Session</button></section>
+      </section>
     </main>
   </div>
-
   <script src="app.js"></script>
 </body>
 </html>
