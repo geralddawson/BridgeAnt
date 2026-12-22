@@ -18,7 +18,7 @@ function currentScoring() { return form.elements.scoring.value; }
 function roundsFor(movement, tables) { return movement === "howell" ? tables * 2 - 1 : tables; }
 
 function showView(name) {
-  const panelName = ["home", "setup", "assign"].includes(name) ? name : "placeholder";
+  const panelName = ["home", "setup", "assign", "tcards", "icards"].includes(name) ? name : "placeholder";
   panels.forEach((panel) => panel.classList.toggle("is-visible", panel.dataset.viewPanel === panelName));
   navButtons.forEach((button) => button.classList.toggle("is-active", button.dataset.view === name));
   if (panelName === "placeholder") {
@@ -28,6 +28,8 @@ function showView(name) {
     document.querySelector("#placeholder-copy").textContent = copy;
   }
   if (panelName === "assign") renderAssignmentView();
+  if (panelName === "tcards") renderTCards();
+  if (panelName === "icards") renderICards();
 }
 
 function rebuildTableOptions() {
@@ -103,6 +105,111 @@ function displayPairKey(key) {
   const [line, number] = key.split("-");
   return `${line} #${number}`;
 }
+
+const howellPatterns = {
+  2: {
+    pairings: [[[1,2],[3,4]], [[1,3],[4,2]], [[1,4],[2,3]]],
+    sets: [[1,1], [2,2], [3,3]]
+  },
+  3: {
+    pairings: [[[6,1],[5,2],[4,3]], [[6,2],[1,3],[5,4]], [[6,3],[2,4],[1,5]], [[6,4],[3,5],[2,1]], [[6,5],[4,1],[3,2]]],
+    sets: [[1,4,2], [2,4,3], [3,1,2], [4,1,3], [5,5,5]]
+  },
+  4: {
+    pairings: [[[8,1],[6,3],[2,7],[5,4]], [[8,2],[7,4],[3,1],[6,5]], [[8,3],[1,5],[4,2],[7,6]], [[8,4],[2,6],[5,3],[1,7]], [[8,5],[3,7],[6,4],[2,1]], [[8,6],[4,1],[7,5],[3,2]], [[8,7],[5,2],[1,6],[4,3]]],
+    sets: [[1,4,6,7], [2,5,7,1], [3,6,1,2], [4,7,2,3], [5,1,3,4], [6,2,4,5], [7,3,5,6]]
+  },
+  5: {
+    pairings: [[[10,1],[8,9],[6,4],[7,3],[2,5]], [[10,2],[9,1],[7,5],[8,4],[3,6]], [[10,3],[1,2],[8,6],[9,5],[4,7]], [[10,4],[2,3],[9,7],[1,6],[5,8]], [[10,5],[3,4],[1,8],[2,7],[6,9]], [[10,6],[4,5],[2,9],[3,8],[7,1]], [[10,7],[5,6],[3,1],[4,9],[8,2]], [[10,8],[6,7],[4,2],[5,1],[9,3]], [[10,9],[7,8],[5,3],[6,2],[1,4]]],
+    sets: [[1,2,3,8,9], [2,3,4,9,1], [3,4,5,1,2], [4,5,6,2,3], [5,6,7,3,4], [6,7,8,4,5], [7,8,9,5,6], [8,9,1,6,7], [9,1,2,7,8]]
+  },
+  6: {
+    pairings: [[[12,1],[11,4],[10,8],[5,2],[9,3],[6,7]], [[12,2],[1,5],[11,9],[6,3],[10,4],[7,8]], [[12,3],[2,6],[1,10],[7,4],[11,5],[8,9]], [[12,4],[3,7],[2,11],[8,5],[1,6],[9,10]], [[12,5],[4,8],[3,1],[9,6],[2,7],[10,11]], [[12,6],[5,9],[4,2],[10,7],[3,8],[11,1]], [[12,7],[6,10],[5,3],[11,8],[4,9],[1,2]], [[12,8],[7,11],[6,4],[1,9],[5,10],[2,3]], [[12,9],[8,1],[7,5],[2,10],[6,11],[3,4]], [[12,10],[9,2],[8,6],[3,11],[7,1],[4,5]], [[12,11],[10,3],[9,7],[4,1],[8,2],[5,6]]],
+    sets: [[1,2,7,8,10,11], [2,3,8,9,11,1], [3,4,9,10,1,2], [4,5,10,11,2,3], [5,6,11,1,3,4], [6,7,1,2,4,5], [7,8,2,3,5,6], [8,9,3,4,6,7], [9,10,4,5,7,8], [10,11,5,6,8,9], [11,1,6,7,9,10]]
+  }
+};
+
+function buildHowellSchedule(session) {
+  if (!session || session.movement !== "howell") return null;
+  const pattern = howellPatterns[session.tables];
+  if (!pattern) return null;
+  const boardsPerSet = session.boardsPerRound;
+  return pattern.pairings.map((tables, roundIndex) => tables.map(([ns, ew], tableIndex) => {
+    const set = pattern.sets[roundIndex][tableIndex];
+    const start = (set - 1) * boardsPerSet + 1;
+    return { round: roundIndex + 1, table: tableIndex + 1, ns, ew, boards: Array.from({ length: boardsPerSet }, (_, index) => start + index) };
+  }));
+}
+
+function boardLabel(boards) {
+  if (!boards.length) return "—";
+  return boards.length === 1 ? String(boards[0]) : `${boards[0]}–${boards[boards.length - 1]}`;
+}
+
+function assignedPairName(session, pair) {
+  const ids = session?.assignments?.[String(pair)] || [];
+  const members = readMembers();
+  return ids.map((id) => members.find((member) => member.id === id)?.name).filter(Boolean).join(" & ");
+}
+
+function cardAvailability(container, notice, exportButton, session) {
+  container.replaceChildren();
+  const message = !session ? "Prepare a session before generating movement cards." : session.movement !== "howell" ? "tCards and iCards are provided only for Howell movements." : null;
+  notice.classList.toggle("is-hidden", !message); notice.textContent = message || ""; exportButton.disabled = Boolean(message);
+  return !message;
+}
+
+function makeTable(headers, rows) {
+  const table = document.createElement("table"); table.className = "movement-table";
+  const thead = document.createElement("thead"); const headerRow = document.createElement("tr");
+  headers.forEach((header) => { const th = document.createElement("th"); th.textContent = header; headerRow.append(th); }); thead.append(headerRow);
+  const tbody = document.createElement("tbody");
+  rows.forEach((values) => { const tr = document.createElement("tr"); values.forEach((value) => { const td = document.createElement("td"); td.textContent = value; tr.append(td); }); tbody.append(tr); });
+  table.append(thead, tbody); return table;
+}
+
+function tableCardData(session) {
+  const schedule = buildHowellSchedule(session); if (!schedule) return [];
+  const location = new Map(); schedule.flat().forEach((item) => { location.set(`${item.round}-${item.ns}`, `T${item.table} NS`); location.set(`${item.round}-${item.ew}`, `T${item.table} EW`); });
+  const phantom = session.phantom ? session.tables * 2 : null;
+  return Array.from({ length: session.tables }, (_, index) => {
+    const table = index + 1;
+    const rows = schedule.map((round) => round[index]).map((item) => {
+      const ns = item.ns === phantom ? null : item.ns; const ew = item.ew === phantom ? null : item.ew;
+      const next = (pair) => item.round === session.rounds ? "End" : location.get(`${item.round + 1}-${pair}`) || "—";
+      return { ...item, ns, ew, nsNext: ns ? next(ns) : "—", ewNext: ew ? next(ew) : "—" };
+    });
+    return { table, rows };
+  });
+}
+
+function individualCardData(session) {
+  const schedule = buildHowellSchedule(session); if (!schedule) return [];
+  const phantom = session.phantom ? session.tables * 2 : null; const cards = new Map();
+  for (let pair = 1; pair <= session.tables * 2; pair += 1) if (pair !== phantom) cards.set(pair, []);
+  schedule.flat().forEach((item) => {
+    if (item.ns !== phantom) cards.get(item.ns).push({ round:item.round, table:item.table, direction:"N/S", opponent:item.ew === phantom ? null : item.ew, boards:item.ew === phantom ? [] : item.boards });
+    if (item.ew !== phantom) cards.get(item.ew).push({ round:item.round, table:item.table, direction:"E/W", opponent:item.ns === phantom ? null : item.ns, boards:item.ns === phantom ? [] : item.boards });
+  });
+  return [...cards].map(([pair, rows]) => ({ pair, rows }));
+}
+
+function renderTCards() {
+  const session = readSession(); const grid = document.querySelector("#tcards-grid"); const notice = document.querySelector("#tcards-notice"); const button = document.querySelector("#export-tcards");
+  if (!cardAvailability(grid, notice, button, session)) return;
+  document.querySelector("#tcards-description").textContent = `Howell · ${session.tables} tables · ${session.rounds} rounds · ${session.totalBoards} boards${session.phantom ? ` · Phantom #${session.tables * 2}` : ""}`;
+  tableCardData(session).forEach((card) => { const article = document.createElement("article"); article.className = "movement-card"; const heading = document.createElement("h2"); heading.textContent = `Table ${card.table}`; article.append(heading, makeTable(["Round","N/S","E/W","Boards","NS→","EW→"], card.rows.map((row) => [row.round, row.ns ?? "—", row.ew ?? "—", boardLabel(row.boards), row.nsNext, row.ewNext]))); grid.append(article); });
+}
+
+function renderICards() {
+  const session = readSession(); const grid = document.querySelector("#icards-grid"); const notice = document.querySelector("#icards-notice"); const button = document.querySelector("#export-icards");
+  if (!cardAvailability(grid, notice, button, session)) return;
+  document.querySelector("#icards-description").textContent = `Howell · ${session.tables} tables · ${session.rounds} rounds · ${session.totalBoards} boards${session.phantom ? ` · Phantom #${session.tables * 2}` : ""}`;
+  individualCardData(session).forEach((card) => { const article = document.createElement("article"); article.className = "movement-card"; const heading = document.createElement("h2"); const names = assignedPairName(session, card.pair); heading.textContent = `Pair ${card.pair}${names ? ` · ${names}` : ""}`; article.append(heading, makeTable(["Round","Table","Direction","Opponents","Boards"], card.rows.map((row) => [row.round, row.opponent ? row.table : "Sit-out", row.opponent ? row.direction : "—", row.opponent ?? "—", boardLabel(row.boards)]))); grid.append(article); });
+}
+
+function csvCell(value) { const text = String(value); return /[",\n]/.test(text) ? `"${text.replaceAll('"','""')}"` : text; }
+function downloadCSV(filename, lines) { const blob = new Blob([lines.map((row) => row.map(csvCell).join(",")).join("\n") + "\n"], { type:"text/csv;charset=utf-8" }); const link = document.createElement("a"); link.href = URL.createObjectURL(blob); link.download = filename; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 0); }
 
 function renderAssignmentView() {
   const session = readSession();
@@ -217,6 +324,18 @@ document.querySelector("#member-form").addEventListener("submit", (event) => {
 });
 document.querySelector("#clear-selections").addEventListener("click", () => { selectedMemberIds.clear(); renderAssignmentView(); });
 document.querySelector("#save-assignments").addEventListener("click", () => { const session = readSession(); if (!session) return; session.assignmentsConfirmedAt = new Date().toISOString(); localStorage.setItem(storageKey, JSON.stringify(session)); updateHome(session); showView("home"); });
+document.querySelector("#export-tcards").addEventListener("click", () => {
+  const session = readSession(); if (!session || session.movement !== "howell") return;
+  const lines = [[`tCards — Howell — ${session.tables} tables`]];
+  tableCardData(session).forEach((card, index) => { if (index) lines.push([]); lines.push(["Table","Round","NS","EW","Boards","NS->","EW->"]); card.rows.forEach((row) => lines.push([card.table,row.round,row.ns ?? "—",row.ew ?? "—",boardLabel(row.boards),row.nsNext,row.ewNext])); });
+  downloadCSV(`tCards_${session.tables}tables.csv`, lines);
+});
+document.querySelector("#export-icards").addEventListener("click", () => {
+  const session = readSession(); if (!session || session.movement !== "howell") return;
+  const lines = [[`iCards — Howell — ${session.tables} tables`]];
+  individualCardData(session).forEach((card, index) => { if (index) lines.push([]); lines.push(["Pair","Round","Table","Direction","Opponents","Boards"]); card.rows.forEach((row) => lines.push([card.pair,row.round,row.opponent ? row.table : "Sit-out",row.opponent ? row.direction : "—",row.opponent ?? "—",boardLabel(row.boards)])); });
+  downloadCSV(`iCards_${session.tables}tables.csv`, lines);
+});
 
 loadSessionIntoForm(readSession());
 updateHome();
