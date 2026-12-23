@@ -290,8 +290,8 @@ function entryContractLabel(entry) {
   if (entry.contract === "pass") return "Pass Out";
   if (entry.status === "notplayed") return entry.adjustment === "normal" ? "Not Played" : `Not Played · ${entry.adjustment.toUpperCase()}`;
   if (!entry.level || !entry.suit) return "—";
-  const suit = { C:"♧", D:"♢", H:"♡", S:"♤", NT:"NT" }[entry.suit];
-  const lead = entry.leadSuit && entry.leadRank ? ` · Lead ${{ C:"♧", D:"♢", H:"♡", S:"♤" }[entry.leadSuit]}${entry.leadRank}` : "";
+  const suit = { C:"♣️", D:"♢", H:"♡", S:"♠️", NT:"NT" }[entry.suit];
+  const lead = entry.leadSuit && entry.leadRank ? ` · Lead ${{ C:"♣️", D:"♢", H:"♡", S:"♠️" }[entry.leadSuit]}${entry.leadRank}` : "";
   return `${entry.level}${suit}${entry.doubled ? entry.doubled.toUpperCase() : ""}${entry.declarer ? ` by ${entry.declarer}` : ""}${lead}`;
 }
 
@@ -320,10 +320,10 @@ function renderQuickEntry(session, row, key, entry) {
   if (!row) { ["quick-level","quick-suit","quick-double","quick-declarer","quick-lead-suit","quick-lead-rank","quick-result","quick-offset","quick-status","quick-adjustment"].forEach((id)=>document.querySelector(`#${id}`).replaceChildren()); return; }
   const commit = (changes,advance=false) => { cancelPendingBoardAdvance(); Object.assign(entry,changes); saveTravellerEntry(session,activeBoard,key,entry); if(advance) advanceAfterEntry(session,key); renderScoring(); };
   quickRack("quick-level",[[1,"1"],[2,"2"],[3,"3"],[4,"4"],[5,"5"],[6,"6"],[7,"7"],["","Clear"]],entry.level,(value)=>commit({level:value,contract:value ? "bid" : ""}));
-  quickRack("quick-suit",[["C","♧"],["D","♢"],["H","♡"],["S","♤"],["NT","NT"],["","Clear"]],entry.suit,(value)=>commit({suit:value,contract:value ? "bid" : entry.contract}));
+  quickRack("quick-suit",[["C","♣️"],["D","♢"],["H","♡"],["S","♠️"],["NT","NT"],["","Clear"]],entry.suit,(value)=>commit({suit:value,contract:value ? "bid" : entry.contract}));
   quickRack("quick-double",[["x","X"],["xx","XX"],["","Clear"]],entry.doubled,(value)=>commit({doubled:value}));
   quickRack("quick-declarer",[["N","N"],["E","E"],["S","S"],["W","W"],["","Clear"]],entry.declarer,(value)=>commit({declarer:value}));
-  quickRack("quick-lead-suit",[["C","♧"],["D","♢"],["H","♡"],["S","♤"],["","Clear"]],entry.leadSuit,(value)=>commit({leadSuit:value}));
+  quickRack("quick-lead-suit",[["C","♣️"],["D","♢"],["H","♡"],["S","♠️"],["","Clear"]],entry.leadSuit,(value)=>commit({leadSuit:value}));
   quickRack("quick-lead-rank",[["2","2"],["3","3"],["4","4"],["5","5"],["6","6"],["7","7"],["8","8"],["9","9"],["10","10"],["A","A"],["K","K"],["Q","Q"],["J","J"],["","Clear"]],entry.leadRank,(value)=>commit({leadRank:value}));
   const resultMode = entry.result === "" ? "" : Number(entry.result) === 0 ? "=" : Number(entry.result) > 0 ? "+" : "-";
   quickRack("quick-result",[["=","="],["+","+"],["-","−"],["","Clear"]],resultMode,(value)=>{ if (!value) commit({result:""}); else if (value === "=") commit({result:"0"},true); else commit({result:value === "+" ? "1" : "-1"}); });
