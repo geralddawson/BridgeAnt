@@ -911,6 +911,18 @@ p {
   color: var(--muted);
 }
 
+.quick-button.has-outline-suit {
+  font-size: 1.22em;
+  line-height: 1;
+}
+
+.outline-suit {
+  display: inline-block;
+  font-size: 1.2em;
+  line-height: 0.75;
+  vertical-align: -0.04em;
+}
+
 .offset-rack:empty {
   display: none;
 }

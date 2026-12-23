@@ -290,14 +290,14 @@ function entryContractLabel(entry) {
   if (entry.contract === "pass") return "Pass Out";
   if (entry.status === "notplayed") return entry.adjustment === "normal" ? "Not Played" : `Not Played · ${entry.adjustment.toUpperCase()}`;
   if (!entry.level || !entry.suit) return "—";
-  const suit = { C:"♣️", D:"♢", H:"♡", S:"♠️", NT:"NT" }[entry.suit];
-  const lead = entry.leadSuit && entry.leadRank ? ` · Lead ${{ C:"♣️", D:"♢", H:"♡", S:"♠️" }[entry.leadSuit]}${entry.leadRank}` : "";
+  const suit = { C:"♣️", D:'<span class="outline-suit">♢</span>', H:'<span class="outline-suit">♡</span>', S:"♠️", NT:"NT" }[entry.suit];
+  const lead = entry.leadSuit && entry.leadRank ? ` · Lead ${{ C:"♣️", D:'<span class="outline-suit">♢</span>', H:'<span class="outline-suit">♡</span>', S:"♠️" }[entry.leadSuit]}${entry.leadRank}` : "";
   return `${entry.level}${suit}${entry.doubled ? entry.doubled.toUpperCase() : ""}${entry.declarer ? ` by ${entry.declarer}` : ""}${lead}`;
 }
 
 function quickRack(id, options, selected, onSelect) {
   const rack = document.querySelector(`#${id}`); rack.replaceChildren();
-  options.forEach(([value,label]) => { const button=document.createElement("button"); button.type="button"; button.textContent=label; button.className=`quick-button${String(value)===String(selected) ? " is-selected" : ""}`; button.addEventListener("click",()=>onSelect(value)); rack.append(button); });
+  options.forEach(([value,label]) => { const button=document.createElement("button"); button.type="button"; button.textContent=label; button.className=`quick-button${String(value)===String(selected) ? " is-selected" : ""}`; if (label === "♡" || label === "♢") button.classList.add("has-outline-suit"); button.addEventListener("click",()=>onSelect(value)); rack.append(button); });
 }
 
 function advanceAfterEntry(session, key) {
@@ -358,7 +358,7 @@ function renderScoring() {
   rows.forEach((movementRow) => {
     const key = `${movementRow.round}-${movementRow.table}`; const entry = { ...defaultEntry(), ...(session.results?.[activeBoard]?.[key] || {}) }; const tr = document.createElement("tr"); tr.className=key===activeEntryKey ? "is-active" : ""; tr.tabIndex=0; tr.addEventListener("click",()=>{activeEntryKey=key;renderScoring();}); tr.addEventListener("keydown",(event)=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();activeEntryKey=key;renderScoring();}});
     const pairing=document.createElement("td"); pairing.innerHTML=`<strong>${pairLabelForNumber(session,movementRow.ns)} v ${pairLabelForNumber(session,movementRow.ew)}</strong><small>Round ${movementRow.round} · Table ${movementRow.table}</small>`;
-    const contractCell=document.createElement("td"); contractCell.textContent=entryContractLabel(entry);
+    const contractCell=document.createElement("td"); contractCell.innerHTML=entryContractLabel(entry);
     const resultCell=document.createElement("td"); resultCell.textContent=entry.contract === "pass" ? "PO" : entry.status === "notplayed" ? "NP" : entry.result === "" ? "—" : Number(entry.result)===0 ? "=" : Number(entry.result)>0 ? `+${entry.result}` : entry.result;
     const score=duplicateScore(entry,activeBoard); const scoreCell=document.createElement("td"); scoreCell.className="score-cell"; scoreCell.textContent=score===null ? (entry.adjustment==="normal" ? "—" : entry.adjustment.toUpperCase()) : score>0 ? `+${score}` : String(score);
     tr.append(pairing,contractCell,resultCell,scoreCell); tbody.append(tr);
