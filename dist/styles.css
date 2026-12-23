@@ -845,10 +845,99 @@ p {
   overflow-x: auto;
 }
 
+.quick-entry {
+  margin-top: 22px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 28px;
+}
+
+.quick-entry.is-disabled {
+  opacity: 0.46;
+  pointer-events: none;
+}
+
+.quick-group {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.quick-group > span {
+  color: var(--muted);
+  font-size: 0.84rem;
+  font-weight: 750;
+}
+
+.quick-group > span small {
+  font-weight: 500;
+}
+
+.quick-rack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.quick-button {
+  min-width: 46px;
+  min-height: 42px;
+  border: 1px solid rgba(21, 37, 31, 0.14);
+  border-radius: 9px;
+  padding: 0 13px;
+  cursor: pointer;
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.48);
+  font-weight: 750;
+}
+
+.quick-button.is-selected {
+  color: #111;
+  background: #a9cfe8;
+  border-color: #78acd0;
+  box-shadow: inset 0 0 0 1px rgba(17, 17, 17, 0.08);
+}
+
+.quick-button:last-child {
+  color: var(--muted);
+}
+
+.offset-rack:empty {
+  display: none;
+}
+
+.selected-entry-hint {
+  margin-top: 20px;
+  border-radius: 10px;
+  padding: 11px 14px;
+  color: var(--ink);
+  background: rgba(242, 206, 89, 0.52);
+  font-weight: 750;
+}
+
 .traveller-table {
   width: 100%;
   min-width: 920px;
   border-collapse: collapse;
+}
+
+.quick-traveller {
+  min-width: 680px;
+}
+
+.quick-traveller tbody tr {
+  cursor: pointer;
+}
+
+.quick-traveller tbody tr:hover,
+.quick-traveller tbody tr.is-active {
+  background: rgba(169, 207, 232, 0.58);
+}
+
+.quick-traveller tbody tr:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
 }
 
 .traveller-table th,
@@ -975,7 +1064,8 @@ p {
 
   .form-grid,
   .option-grid,
-  .add-member {
+  .add-member,
+  .quick-entry {
     grid-template-columns: 1fr;
   }
 

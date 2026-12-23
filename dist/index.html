@@ -145,7 +145,19 @@
               <div class="board-nav"><button class="secondary-button" id="previous-board" type="button">Previous</button><button class="secondary-button" id="next-board" type="button">Next</button></div>
             </div>
             <div class="movement-notice is-hidden" id="scoring-notice"></div>
-            <div class="traveller-wrap"><table class="traveller-table"><thead><tr><th>NS</th><th>EW</th><th>Contract</th><th>By</th><th>Result</th><th>Adjustment</th><th>NS score</th></tr></thead><tbody id="traveller-rows"></tbody></table></div>
+            <section class="quick-entry" id="quick-entry" aria-label="Quick result entry">
+              <div class="quick-group"><span>Level</span><div class="quick-rack" id="quick-level"></div></div>
+              <div class="quick-group"><span>Denomination</span><div class="quick-rack" id="quick-suit"></div></div>
+              <div class="quick-group"><span>Multiplier</span><div class="quick-rack" id="quick-double"></div></div>
+              <div class="quick-group"><span>Declarer</span><div class="quick-rack" id="quick-declarer"></div></div>
+              <div class="quick-group"><span>Lead suit <small>optional</small></span><div class="quick-rack" id="quick-lead-suit"></div></div>
+              <div class="quick-group"><span>Lead rank <small>optional</small></span><div class="quick-rack" id="quick-lead-rank"></div></div>
+              <div class="quick-group"><span>Result</span><div class="quick-rack" id="quick-result"></div><div class="quick-rack offset-rack" id="quick-offset"></div></div>
+              <div class="quick-group"><span>Status</span><div class="quick-rack" id="quick-status"></div></div>
+              <div class="quick-group is-hidden" id="quick-adjustment-group"><span>Director assigned</span><div class="quick-rack" id="quick-adjustment"></div></div>
+            </section>
+            <div class="selected-entry-hint" id="selected-entry-hint">Select a pairing below, then use the buttons above.</div>
+            <div class="traveller-wrap"><table class="traveller-table quick-traveller"><thead><tr><th>Pairing</th><th>Contract</th><th>Result</th><th>NS score</th></tr></thead><tbody id="traveller-rows"></tbody></table></div>
             <div class="traveller-footer"><p>Entries are saved automatically in this browser.</p><button class="primary-button" id="complete-entry" type="button">Review Entry Progress</button></div>
           </section>
         </section>
