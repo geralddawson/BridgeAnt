@@ -787,6 +787,134 @@ p {
   border-bottom: 0;
 }
 
+.scoring-layout {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 20px;
+  align-items: stretch;
+}
+
+.board-browser,
+.traveller-panel {
+  min-height: 680px;
+  padding: 26px;
+}
+
+.board-browser h2 {
+  font-size: 1.7rem;
+}
+
+.board-grid {
+  margin-top: 22px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.board-button {
+  aspect-ratio: 1;
+  border: 1px solid rgba(21, 37, 31, 0.18);
+  border-radius: 9px;
+  cursor: pointer;
+  background: rgba(255, 255, 255, 0.38);
+  font-weight: 800;
+}
+
+.board-button.is-complete {
+  background: #a9cfe8;
+}
+
+.board-button.is-active {
+  outline: 3px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.traveller-toolbar {
+  align-items: center;
+}
+
+.board-nav {
+  display: flex;
+  gap: 8px;
+}
+
+.traveller-wrap {
+  width: 100%;
+  margin-top: 24px;
+  overflow-x: auto;
+}
+
+.traveller-table {
+  width: 100%;
+  min-width: 920px;
+  border-collapse: collapse;
+}
+
+.traveller-table th,
+.traveller-table td {
+  padding: 11px 8px;
+  border-bottom: 1px solid rgba(21, 37, 31, 0.13);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.traveller-table th {
+  color: var(--muted);
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.traveller-table td small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.traveller-table select {
+  min-height: 40px;
+  border: 1px solid rgba(21, 37, 31, 0.22);
+  border-radius: 8px;
+  padding: 0 8px;
+  color: var(--ink);
+  background: var(--white);
+}
+
+.contract-controls {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.pass-button {
+  min-height: 40px;
+  border: 1px solid rgba(21, 37, 31, 0.2);
+  border-radius: 8px;
+  padding: 0 9px;
+  cursor: pointer;
+  background: rgba(255, 255, 255, 0.5);
+  font-weight: 750;
+}
+
+.pass-button.is-active {
+  background: #a9cfe8;
+}
+
+.score-cell {
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+}
+
+.traveller-footer {
+  margin-top: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
 @media (min-aspect-ratio: 16 / 9) and (min-width: 1280px) {
   .workspace {
     min-height: calc(100vh - 118px);
@@ -813,8 +941,19 @@ p {
 
   .view.is-visible,
   .setup-layout,
-  .assign-layout {
+  .assign-layout,
+  .scoring-layout {
     grid-template-columns: 1fr;
+  }
+
+  .board-browser,
+  .traveller-panel {
+    min-height: auto;
+  }
+
+  .board-grid {
+    grid-template-columns: repeat(12, minmax(42px, 1fr));
+    overflow-x: auto;
   }
 
   .hero,

@@ -12,13 +12,14 @@ const arrowInput = document.querySelector("#arrow-switch");
 const memberList = document.querySelector("#member-list");
 const pairGrid = document.querySelector("#pair-grid");
 let selectedMemberIds = new Set();
+let activeBoard = 1;
 
 function currentMovement() { return form.elements.movement.value; }
 function currentScoring() { return form.elements.scoring.value; }
 function roundsFor(movement, tables) { return movement === "howell" ? tables * 2 - 1 : tables; }
 
 function showView(name) {
-  const panelName = ["home", "setup", "assign", "tcards", "icards"].includes(name) ? name : "placeholder";
+  const panelName = ["home", "setup", "assign", "tcards", "icards", "scoring"].includes(name) ? name : "placeholder";
   panels.forEach((panel) => panel.classList.toggle("is-visible", panel.dataset.viewPanel === panelName));
   navButtons.forEach((button) => button.classList.toggle("is-active", button.dataset.view === name));
   if (panelName === "placeholder") {
@@ -30,6 +31,7 @@ function showView(name) {
   if (panelName === "assign") renderAssignmentView();
   if (panelName === "tcards") renderTCards();
   if (panelName === "icards") renderICards();
+  if (panelName === "scoring") renderScoring();
 }
 
 function rebuildTableOptions() {
@@ -208,6 +210,118 @@ function renderICards() {
   individualCardData(session).forEach((card) => { const article = document.createElement("article"); article.className = "movement-card"; const heading = document.createElement("h2"); const names = assignedPairName(session, card.pair); heading.textContent = `Pair ${card.pair}${names ? ` · ${names}` : ""}`; article.append(heading, makeTable(["Round","Table","Direction","Opponents","Boards"], card.rows.map((row) => [row.round, row.opponent ? row.table : "Sit-out", row.opponent ? row.direction : "—", row.opponent ?? "—", boardLabel(row.boards)]))); grid.append(article); });
 }
 
+function buildSessionSchedule(session) {
+  if (!session) return null;
+  if (session.movement === "howell") return buildHowellSchedule(session);
+  const tables = session.tables; const boardsPerSet = session.boardsPerRound; const arrow = session.arrowSwitch;
+  return Array.from({ length: tables }, (_, roundIndex) => {
+    const round = roundIndex + 1; const skipOffset = session.skip && tables % 2 === 0 && round > tables / 2 ? 1 : 0;
+    return Array.from({ length: tables }, (_, tableIndex) => {
+      const table = tableIndex + 1; let ns = table; let ew = tables + ((table + round - 2 + (session.relay ? 0 : skipOffset)) % tables) + 1;
+      if (arrow === round) [ns, ew] = [ew, ns];
+      let set = ((table - round) % tables + tables) % tables + 1;
+      if (session.relay && (table === 1 || table === tables)) set = ((1 - round) % tables + tables) % tables + 1;
+      const start = (set - 1) * boardsPerSet + 1;
+      return { round, table, ns, ew, boards: Array.from({ length: boardsPerSet }, (_, index) => start + index) };
+    });
+  });
+}
+
+function pairLabelForNumber(session, pair) {
+  if (session.movement === "howell") return `#${pair}`;
+  return pair <= session.tables ? `NS ${pair}` : `EW ${pair - session.tables}`;
+}
+
+function vulnerabilityForBoard(board) {
+  const cycle = ["None","N/S","E/W","Both","N/S","E/W","Both","None","E/W","Both","None","N/S","Both","None","N/S","E/W"];
+  return cycle[(board - 1) % 16];
+}
+
+function isVulnerable(board, declarer) {
+  const vulnerability = vulnerabilityForBoard(board);
+  const side = declarer === "N" || declarer === "S" ? "N/S" : "E/W";
+  return vulnerability === "Both" || vulnerability === side;
+}
+
+function duplicateScore(entry, board) {
+  if (entry.adjustment !== "normal") return null;
+  if (entry.contract === "pass") return 0;
+  if (!entry.level || !entry.suit || !entry.declarer || entry.result === "") return null;
+  const level = Number(entry.level); const result = Number(entry.result); const vulnerable = isVulnerable(board, entry.declarer); const multiplier = entry.doubled === "xx" ? 4 : entry.doubled === "x" ? 2 : 1;
+  if (result < 0) {
+    const under = -result; let penalty;
+    if (multiplier === 1) penalty = under * (vulnerable ? 100 : 50);
+    else if (vulnerable) penalty = 200 + Math.max(0, under - 1) * 300;
+    else penalty = under === 1 ? 100 : under <= 3 ? 100 + (under - 1) * 200 : 500 + (under - 3) * 300;
+    if (multiplier === 4) penalty *= 2;
+    const declarerScore = -penalty; return entry.declarer === "N" || entry.declarer === "S" ? declarerScore : -declarerScore;
+  }
+  const perTrick = entry.suit === "C" || entry.suit === "D" ? 20 : 30;
+  const base = entry.suit === "NT" ? 40 + (level - 1) * 30 : level * perTrick;
+  const contractPoints = base * multiplier; let score = contractPoints;
+  score += contractPoints >= 100 ? (vulnerable ? 500 : 300) : 50;
+  if (multiplier === 2) score += 50; if (multiplier === 4) score += 100;
+  if (level === 6) score += vulnerable ? 750 : 500; if (level === 7) score += vulnerable ? 1500 : 1000;
+  if (result > 0) {
+    if (multiplier === 1) score += result * (entry.suit === "C" || entry.suit === "D" ? 20 : 30);
+    else score += result * (vulnerable ? 200 : 100) * (multiplier === 4 ? 2 : 1);
+  }
+  return entry.declarer === "N" || entry.declarer === "S" ? score : -score;
+}
+
+function boardRows(session, board) {
+  const schedule = buildSessionSchedule(session); if (!schedule) return [];
+  const phantom = session.phantom ? session.tables * 2 : null;
+  return schedule.flat().filter((item) => item.boards.includes(board) && item.ns !== phantom && item.ew !== phantom);
+}
+
+function defaultEntry() { return { contract:"", level:"", suit:"", doubled:"", declarer:"", result:"", adjustment:"normal" }; }
+function entryComplete(entry) { return entry.adjustment !== "normal" || entry.contract === "pass" || Boolean(entry.level && entry.suit && entry.declarer && entry.result !== ""); }
+
+function controlSelect(options, value, label) {
+  const select = document.createElement("select"); select.setAttribute("aria-label", label);
+  options.forEach(([optionValue, text]) => { const option = document.createElement("option"); option.value = optionValue; option.textContent = text; option.selected = String(value) === String(optionValue); select.append(option); }); return select;
+}
+
+function saveTravellerEntry(session, board, key, entry) {
+  session.results = session.results || {}; session.results[board] = session.results[board] || {}; session.results[board][key] = entry; localStorage.setItem(storageKey, JSON.stringify(session));
+}
+
+function renderScoring() {
+  const session = readSession(); const notice = document.querySelector("#scoring-notice"); const tbody = document.querySelector("#traveller-rows"); const boardGrid = document.querySelector("#board-grid"); tbody.replaceChildren(); boardGrid.replaceChildren();
+  const unavailable = !session ? "Prepare a session before entering travellers." : !session.assignmentsConfirmedAt ? "Complete and save all player assignments before entering travellers." : null;
+  notice.classList.toggle("is-hidden", !unavailable); notice.textContent = unavailable || ""; document.querySelector("#complete-entry").disabled = Boolean(unavailable);
+  if (!session) { document.querySelector("#board-entry-description").textContent = "Choose a prepared session to begin."; return; }
+  activeBoard = Math.min(Math.max(1, activeBoard), session.totalBoards);
+  let completedBoards = 0;
+  for (let board = 1; board <= session.totalBoards; board += 1) {
+    const expected = boardRows(session, board); const stored = session.results?.[board] || {}; const complete = expected.length > 0 && expected.every((row) => entryComplete(stored[`${row.round}-${row.table}`] || defaultEntry()));
+    if (complete) completedBoards += 1;
+    const button = document.createElement("button"); button.type = "button"; button.className = `board-button${board === activeBoard ? " is-active" : ""}${complete ? " is-complete" : ""}`; button.textContent = board; button.addEventListener("click", () => { activeBoard = board; renderScoring(); }); boardGrid.append(button);
+  }
+  document.querySelector("#entry-progress").textContent = `${completedBoards} of ${session.totalBoards} boards complete`;
+  document.querySelector("#scoring-heading").textContent = `Board ${activeBoard}`;
+  document.querySelector("#board-vulnerability").textContent = `Vulnerability · ${vulnerabilityForBoard(activeBoard)}`;
+  const rows = boardRows(session, activeBoard);
+  document.querySelector("#board-entry-description").textContent = `${rows.length} result${rows.length === 1 ? "" : "s"} expected · ${session.scoring === "imps" ? "IMPs" : "Matchpoints"}`;
+  document.querySelector("#previous-board").disabled = activeBoard === 1; document.querySelector("#next-board").disabled = activeBoard === session.totalBoards;
+  if (unavailable) return;
+  rows.forEach((movementRow) => {
+    const key = `${movementRow.round}-${movementRow.table}`; const entry = { ...defaultEntry(), ...(session.results?.[activeBoard]?.[key] || {}) }; const tr = document.createElement("tr");
+    const ns = document.createElement("td"); ns.innerHTML = `<strong>${pairLabelForNumber(session,movementRow.ns)}</strong><small>Round ${movementRow.round} · Table ${movementRow.table}</small>`;
+    const ew = document.createElement("td"); ew.innerHTML = `<strong>${pairLabelForNumber(session,movementRow.ew)}</strong>`;
+    const contractCell = document.createElement("td"); const contractControls = document.createElement("div"); contractControls.className="contract-controls";
+    const level = controlSelect([["","–"],...[1,2,3,4,5,6,7].map((n)=>[n,n])],entry.level,"Level"); const suit = controlSelect([["","–"],["C","♣"],["D","♦"],["H","♥"],["S","♠"],["NT","NT"]],entry.suit,"Denomination"); const doubled = controlSelect([["",""],["x","X"],["xx","XX"]],entry.doubled,"Double"); const pass = document.createElement("button"); pass.type="button"; pass.className="pass-button"; pass.textContent="Pass"; pass.classList.toggle("is-active",entry.contract === "pass"); contractControls.append(level,suit,doubled,pass); contractCell.append(contractControls);
+    const declarerCell=document.createElement("td"); const declarer=controlSelect([["","–"],["N","N"],["E","E"],["S","S"],["W","W"]],entry.declarer,"Declarer"); declarerCell.append(declarer);
+    const resultCell=document.createElement("td"); const result=controlSelect([["","–"],...Array.from({length:13},(_,i)=>[i-13,i-13]),...Array.from({length:8},(_,i)=>[i, i===0 ? "=" : `+${i}`])],entry.result,"Result"); resultCell.append(result);
+    const adjustmentCell=document.createElement("td"); const adjustment=controlSelect([["normal","Normal"],["ave","Ave"],["ave+","Ave+"],["ave-","Ave−"]],entry.adjustment,"Adjustment"); adjustmentCell.append(adjustment);
+    const scoreCell=document.createElement("td"); scoreCell.className="score-cell";
+    const refresh = () => { const score=duplicateScore(entry,activeBoard); scoreCell.textContent=score === null ? (entry.adjustment === "normal" ? "—" : entry.adjustment.toUpperCase()) : (score > 0 ? `+${score}` : String(score)); saveTravellerEntry(session,activeBoard,key,entry); };
+    level.addEventListener("change",()=>{entry.contract="bid";entry.level=level.value;refresh();}); suit.addEventListener("change",()=>{entry.contract="bid";entry.suit=suit.value;refresh();}); doubled.addEventListener("change",()=>{entry.doubled=doubled.value;refresh();}); declarer.addEventListener("change",()=>{entry.declarer=declarer.value;refresh();}); result.addEventListener("change",()=>{entry.result=result.value;refresh();}); adjustment.addEventListener("change",()=>{entry.adjustment=adjustment.value;refresh();}); pass.addEventListener("click",()=>{entry.contract=entry.contract === "pass" ? "" : "pass";entry.level="";entry.suit="";entry.doubled="";entry.declarer="";entry.result="";saveTravellerEntry(session,activeBoard,key,entry);renderScoring();});
+    refresh(); tr.append(ns,ew,contractCell,declarerCell,resultCell,adjustmentCell,scoreCell); tbody.append(tr);
+  });
+}
+
 function csvCell(value) { const text = String(value); return /[",\n]/.test(text) ? `"${text.replaceAll('"','""')}"` : text; }
 function downloadCSV(filename, lines) { const blob = new Blob([lines.map((row) => row.map(csvCell).join(",")).join("\n") + "\n"], { type:"text/csv;charset=utf-8" }); const link = document.createElement("a"); link.href = URL.createObjectURL(blob); link.download = filename; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 0); }
 
@@ -335,6 +449,13 @@ document.querySelector("#export-icards").addEventListener("click", () => {
   const lines = [[`iCards — Howell — ${session.tables} tables`]];
   individualCardData(session).forEach((card, index) => { if (index) lines.push([]); lines.push(["Pair","Round","Table","Direction","Opponents","Boards"]); card.rows.forEach((row) => lines.push([card.pair,row.round,row.opponent ? row.table : "Sit-out",row.opponent ? row.direction : "—",row.opponent ?? "—",boardLabel(row.boards)])); });
   downloadCSV(`iCards_${session.tables}tables.csv`, lines);
+});
+document.querySelector("#previous-board").addEventListener("click", () => { if (activeBoard > 1) { activeBoard -= 1; renderScoring(); } });
+document.querySelector("#next-board").addEventListener("click", () => { const session=readSession(); if (session && activeBoard < session.totalBoards) { activeBoard += 1; renderScoring(); } });
+document.querySelector("#complete-entry").addEventListener("click", () => {
+  const session=readSession(); if (!session) return; const incomplete=[];
+  for (let board=1;board<=session.totalBoards;board+=1) { const stored=session.results?.[board]||{}; if (!boardRows(session,board).every((row)=>entryComplete(stored[`${row.round}-${row.table}`]||defaultEntry()))) incomplete.push(board); }
+  const notice=document.querySelector("#scoring-notice"); notice.classList.remove("is-hidden"); notice.textContent=incomplete.length ? `Incomplete boards: ${incomplete.join(", ")}.` : "All traveller entries are complete. Final scoring will be added in Stage 6.";
 });
 
 loadSessionIntoForm(readSession());

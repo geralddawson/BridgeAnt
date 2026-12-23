@@ -133,6 +133,24 @@
         </section>
       </section>
 
+      <section class="view" data-view-panel="scoring" aria-labelledby="scoring-heading">
+        <section class="scoring-layout">
+          <aside class="board-browser panel">
+            <div><span class="status-label">Stage 5 · Travellers</span><h2>Boards</h2><p id="entry-progress">Prepare a session first.</p></div>
+            <div class="board-grid" id="board-grid"></div>
+          </aside>
+          <section class="traveller-panel panel">
+            <div class="cards-toolbar traveller-toolbar">
+              <div><span class="eyebrow" id="board-vulnerability">BOARD</span><h1 id="scoring-heading">Traveller entry</h1><p id="board-entry-description">Choose a prepared session to begin.</p></div>
+              <div class="board-nav"><button class="secondary-button" id="previous-board" type="button">Previous</button><button class="secondary-button" id="next-board" type="button">Next</button></div>
+            </div>
+            <div class="movement-notice is-hidden" id="scoring-notice"></div>
+            <div class="traveller-wrap"><table class="traveller-table"><thead><tr><th>NS</th><th>EW</th><th>Contract</th><th>By</th><th>Result</th><th>Adjustment</th><th>NS score</th></tr></thead><tbody id="traveller-rows"></tbody></table></div>
+            <div class="traveller-footer"><p>Entries are saved automatically in this browser.</p><button class="primary-button" id="complete-entry" type="button">Review Entry Progress</button></div>
+          </section>
+        </section>
+      </section>
+
       <section class="view" data-view-panel="placeholder">
         <section class="placeholder panel"><span class="status-label">Later stage</span><h1 id="placeholder-title">Coming next</h1><p id="placeholder-copy">This part of the browser workflow will be connected in a later stage.</p><button class="primary-button" type="button" data-new-session>Prepare a Session</button></section>
       </section>
