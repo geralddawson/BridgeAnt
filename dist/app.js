@@ -288,7 +288,8 @@ function entryContractLabel(entry) {
   if (entry.status === "notplayed") return entry.adjustment === "normal" ? "Not Played" : `Not Played · ${entry.adjustment.toUpperCase()}`;
   if (!entry.level || !entry.suit) return "—";
   const suit = { C:"♣", D:"♦", H:"♥", S:"♠", NT:"NT" }[entry.suit];
-  return `${entry.level}${suit}${entry.doubled ? entry.doubled.toUpperCase() : ""}${entry.declarer ? ` by ${entry.declarer}` : ""}`;
+  const lead = entry.leadSuit && entry.leadRank ? ` · Lead ${{ C:"♣", D:"♦", H:"♥", S:"♠" }[entry.leadSuit]}${entry.leadRank}` : "";
+  return `${entry.level}${suit}${entry.doubled ? entry.doubled.toUpperCase() : ""}${entry.declarer ? ` by ${entry.declarer}` : ""}${lead}`;
 }
 
 function quickRack(id, options, selected, onSelect) {
@@ -296,11 +297,17 @@ function quickRack(id, options, selected, onSelect) {
   options.forEach(([value,label]) => { const button=document.createElement("button"); button.type="button"; button.textContent=label; button.className=`quick-button${String(value)===String(selected) ? " is-selected" : ""}`; button.addEventListener("click",()=>onSelect(value)); rack.append(button); });
 }
 
+function advanceAfterEntry(session, key) {
+  const rows=boardRows(session,activeBoard); const index=rows.findIndex((row)=>`${row.round}-${row.table}`===key);
+  if (index >= 0 && index < rows.length - 1) activeEntryKey=`${rows[index+1].round}-${rows[index+1].table}`;
+  else if (activeBoard < session.totalBoards) { activeBoard += 1; activeEntryKey=null; }
+}
+
 function renderQuickEntry(session, row, key, entry) {
   const disabled = !row; document.querySelector("#quick-entry").classList.toggle("is-disabled", disabled);
   document.querySelector("#selected-entry-hint").textContent = row ? `Entering ${pairLabelForNumber(session,row.ns)} v ${pairLabelForNumber(session,row.ew)} · Round ${row.round}, Table ${row.table}` : "Select a pairing below, then use the buttons above.";
   if (!row) { ["quick-level","quick-suit","quick-double","quick-declarer","quick-lead-suit","quick-lead-rank","quick-result","quick-offset","quick-status","quick-adjustment"].forEach((id)=>document.querySelector(`#${id}`).replaceChildren()); return; }
-  const commit = (changes) => { Object.assign(entry,changes); saveTravellerEntry(session,activeBoard,key,entry); renderScoring(); };
+  const commit = (changes,advance=false) => { Object.assign(entry,changes); saveTravellerEntry(session,activeBoard,key,entry); if(advance) advanceAfterEntry(session,key); renderScoring(); };
   quickRack("quick-level",[[1,"1"],[2,"2"],[3,"3"],[4,"4"],[5,"5"],[6,"6"],[7,"7"],["","Clear"]],entry.level,(value)=>commit({level:value,contract:value ? "bid" : ""}));
   quickRack("quick-suit",[["C","♣"],["D","♦"],["H","♥"],["S","♠"],["NT","NT"],["","Clear"]],entry.suit,(value)=>commit({suit:value,contract:value ? "bid" : entry.contract}));
   quickRack("quick-double",[["x","X"],["xx","XX"],["","Clear"]],entry.doubled,(value)=>commit({doubled:value}));
@@ -308,12 +315,12 @@ function renderQuickEntry(session, row, key, entry) {
   quickRack("quick-lead-suit",[["C","♣"],["D","♦"],["H","♥"],["S","♠"],["","Clear"]],entry.leadSuit,(value)=>commit({leadSuit:value}));
   quickRack("quick-lead-rank",[["2","2"],["3","3"],["4","4"],["5","5"],["6","6"],["7","7"],["8","8"],["9","9"],["10","10"],["A","A"],["K","K"],["Q","Q"],["J","J"],["","Clear"]],entry.leadRank,(value)=>commit({leadRank:value}));
   const resultMode = entry.result === "" ? "" : Number(entry.result) === 0 ? "=" : Number(entry.result) > 0 ? "+" : "-";
-  quickRack("quick-result",[["=","="],["+","+"],["-","−"],["","Clear"]],resultMode,(value)=>{ if (!value) commit({result:""}); else if (value === "=") commit({result:"0"}); else commit({result:value === "+" ? "1" : "-1"}); });
+  quickRack("quick-result",[["=","="],["+","+"],["-","−"],["","Clear"]],resultMode,(value)=>{ if (!value) commit({result:""}); else if (value === "=") commit({result:"0"},true); else commit({result:value === "+" ? "1" : "-1"}); });
   const maxOffset = resultMode === "+" ? Math.max(0,7-Number(entry.level||7)) : resultMode === "-" ? Number(entry.level||1)+6 : 0;
-  quickRack("quick-offset",Array.from({length:maxOffset},(_,index)=>[index+1,String(index+1)]),Math.abs(Number(entry.result||0)),(value)=>commit({result:String(resultMode === "-" ? -Number(value) : Number(value))}));
-  quickRack("quick-status",[["played","Played"],["pass","Pass Out"],["notplayed","Not Played"],["clear","Clear"]],entry.contract === "pass" ? "pass" : entry.status,(value)=>{ if(value === "pass") commit({contract:"pass",status:"played",level:"",suit:"",doubled:"",declarer:"",result:"",adjustment:"normal"}); else if(value === "notplayed") commit({contract:"",status:"notplayed",level:"",suit:"",doubled:"",declarer:"",result:""}); else if(value === "clear") commit(defaultEntry()); else commit({status:"played",contract:entry.contract === "pass" ? "" : entry.contract,adjustment:"normal"}); });
+  quickRack("quick-offset",Array.from({length:maxOffset},(_,index)=>[index+1,String(index+1)]),Math.abs(Number(entry.result||0)),(value)=>commit({result:String(resultMode === "-" ? -Number(value) : Number(value))},true));
+  quickRack("quick-status",[["played","Played"],["pass","Pass Out"],["notplayed","Not Played"],["clear","Clear"]],entry.contract === "pass" ? "pass" : entry.status,(value)=>{ if(value === "pass") commit({contract:"pass",status:"played",level:"",suit:"",doubled:"",declarer:"",result:"",adjustment:"normal"},true); else if(value === "notplayed") commit({contract:"",status:"notplayed",level:"",suit:"",doubled:"",declarer:"",result:""}); else if(value === "clear") commit(defaultEntry()); else commit({status:"played",contract:entry.contract === "pass" ? "" : entry.contract,adjustment:"normal"}); });
   const showAdjustment=entry.status === "notplayed"; document.querySelector("#quick-adjustment-group").classList.toggle("is-hidden",!showAdjustment);
-  quickRack("quick-adjustment",[["ave","Ave"],["ave+","Ave+"],["ave-","Ave−"],["normal","Clear"]],entry.adjustment,(value)=>commit({adjustment:value}));
+  quickRack("quick-adjustment",[["ave","Ave"],["ave+","Ave+"],["ave-","Ave−"],["normal","Clear"]],entry.adjustment,(value)=>commit({adjustment:value},value!=="normal"));
 }
 
 function renderScoring() {
