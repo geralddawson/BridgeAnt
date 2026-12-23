@@ -852,6 +852,14 @@ p {
   gap: 16px 28px;
 }
 
+.quick-contract-line {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 0.8fr) minmax(0, 0.8fr);
+  gap: 16px;
+  align-items: start;
+}
+
 .quick-entry.is-disabled {
   opacity: 0.46;
   pointer-events: none;
@@ -1092,6 +1100,10 @@ p {
   .option-grid,
   .add-member,
   .quick-entry {
+    grid-template-columns: 1fr;
+  }
+
+  .quick-contract-line {
     grid-template-columns: 1fr;
   }
 
