@@ -14,6 +14,8 @@ const pairGrid = document.querySelector("#pair-grid");
 let selectedMemberIds = new Set();
 let activeBoard = 1;
 let activeEntryKey = null;
+let boardAdvanceTimer = null;
+let pendingBoardAdvance = null;
 
 function currentMovement() { return form.elements.movement.value; }
 function currentScoring() { return form.elements.scoring.value; }
@@ -33,6 +35,7 @@ function showView(name) {
   if (panelName === "tcards") renderTCards();
   if (panelName === "icards") renderICards();
   if (panelName === "scoring") renderScoring();
+  else cancelPendingBoardAdvance();
 }
 
 function rebuildTableOptions() {
@@ -300,14 +303,22 @@ function quickRack(id, options, selected, onSelect) {
 function advanceAfterEntry(session, key) {
   const rows=boardRows(session,activeBoard); const index=rows.findIndex((row)=>`${row.round}-${row.table}`===key);
   if (index >= 0 && index < rows.length - 1) activeEntryKey=`${rows[index+1].round}-${rows[index+1].table}`;
-  else if (activeBoard < session.totalBoards) { activeBoard += 1; activeEntryKey=null; }
+  else if (activeBoard < session.totalBoards) {
+    pendingBoardAdvance=activeBoard+1;
+    boardAdvanceTimer=setTimeout(()=>{ activeBoard=pendingBoardAdvance; activeEntryKey=null; pendingBoardAdvance=null; boardAdvanceTimer=null; renderScoring(); },2000);
+  }
+}
+
+function cancelPendingBoardAdvance() {
+  if (boardAdvanceTimer) clearTimeout(boardAdvanceTimer);
+  boardAdvanceTimer=null; pendingBoardAdvance=null;
 }
 
 function renderQuickEntry(session, row, key, entry) {
   const disabled = !row; document.querySelector("#quick-entry").classList.toggle("is-disabled", disabled);
   document.querySelector("#selected-entry-hint").textContent = row ? `Entering ${pairLabelForNumber(session,row.ns)} v ${pairLabelForNumber(session,row.ew)} · Round ${row.round}, Table ${row.table}` : "Select a pairing below, then use the buttons above.";
   if (!row) { ["quick-level","quick-suit","quick-double","quick-declarer","quick-lead-suit","quick-lead-rank","quick-result","quick-offset","quick-status","quick-adjustment"].forEach((id)=>document.querySelector(`#${id}`).replaceChildren()); return; }
-  const commit = (changes,advance=false) => { Object.assign(entry,changes); saveTravellerEntry(session,activeBoard,key,entry); if(advance) advanceAfterEntry(session,key); renderScoring(); };
+  const commit = (changes,advance=false) => { cancelPendingBoardAdvance(); Object.assign(entry,changes); saveTravellerEntry(session,activeBoard,key,entry); if(advance) advanceAfterEntry(session,key); renderScoring(); };
   quickRack("quick-level",[[1,"1"],[2,"2"],[3,"3"],[4,"4"],[5,"5"],[6,"6"],[7,"7"],["","Clear"]],entry.level,(value)=>commit({level:value,contract:value ? "bid" : ""}));
   quickRack("quick-suit",[["C","♣"],["D","♦"],["H","♥"],["S","♠"],["NT","NT"],["","Clear"]],entry.suit,(value)=>commit({suit:value,contract:value ? "bid" : entry.contract}));
   quickRack("quick-double",[["x","X"],["xx","XX"],["","Clear"]],entry.doubled,(value)=>commit({doubled:value}));
@@ -327,13 +338,14 @@ function renderScoring() {
   const session = readSession(); const notice = document.querySelector("#scoring-notice"); const tbody = document.querySelector("#traveller-rows"); const boardGrid = document.querySelector("#board-grid"); tbody.replaceChildren(); boardGrid.replaceChildren();
   const unavailable = !session ? "Prepare a session before entering travellers." : !session.assignmentsConfirmedAt ? "Complete and save all player assignments before entering travellers." : null;
   notice.classList.toggle("is-hidden", !unavailable); notice.textContent = unavailable || ""; document.querySelector("#complete-entry").disabled = Boolean(unavailable);
+  const advanceNotice=document.querySelector("#board-advance"); advanceNotice.classList.toggle("is-hidden",!pendingBoardAdvance); document.querySelector("#board-advance-text").textContent=pendingBoardAdvance ? `Board ${activeBoard} saved · moving to Board ${pendingBoardAdvance}` : "Board saved";
   if (!session) { document.querySelector("#board-entry-description").textContent = "Choose a prepared session to begin."; renderQuickEntry(null,null,null,defaultEntry()); return; }
   activeBoard = Math.min(Math.max(1, activeBoard), session.totalBoards);
   let completedBoards = 0;
   for (let board = 1; board <= session.totalBoards; board += 1) {
     const expected = boardRows(session, board); const stored = session.results?.[board] || {}; const complete = expected.length > 0 && expected.every((row) => entryComplete(stored[`${row.round}-${row.table}`] || defaultEntry()));
     if (complete) completedBoards += 1;
-    const button = document.createElement("button"); button.type = "button"; button.className = `board-button${board === activeBoard ? " is-active" : ""}${complete ? " is-complete" : ""}`; button.textContent = board; button.addEventListener("click", () => { activeBoard = board; activeEntryKey=null; renderScoring(); }); boardGrid.append(button);
+    const button = document.createElement("button"); button.type = "button"; button.className = `board-button${board === activeBoard ? " is-active" : ""}${complete ? " is-complete" : ""}`; button.textContent = board; button.addEventListener("click", () => { cancelPendingBoardAdvance(); activeBoard = board; activeEntryKey=null; renderScoring(); }); boardGrid.append(button);
   }
   document.querySelector("#entry-progress").textContent = `${completedBoards} of ${session.totalBoards} boards complete`;
   document.querySelector("#scoring-heading").textContent = `Board ${activeBoard}`;
@@ -482,8 +494,8 @@ document.querySelector("#export-icards").addEventListener("click", () => {
   individualCardData(session).forEach((card, index) => { if (index) lines.push([]); lines.push(["Pair","Round","Table","Direction","Opponents","Boards"]); card.rows.forEach((row) => lines.push([card.pair,row.round,row.opponent ? row.table : "Sit-out",row.opponent ? row.direction : "—",row.opponent ?? "—",boardLabel(row.boards)])); });
   downloadCSV(`iCards_${session.tables}tables.csv`, lines);
 });
-document.querySelector("#previous-board").addEventListener("click", () => { if (activeBoard > 1) { activeBoard -= 1; renderScoring(); } });
-document.querySelector("#next-board").addEventListener("click", () => { const session=readSession(); if (session && activeBoard < session.totalBoards) { activeBoard += 1; renderScoring(); } });
+document.querySelector("#previous-board").addEventListener("click", () => { cancelPendingBoardAdvance(); if (activeBoard > 1) { activeBoard -= 1; activeEntryKey=null; renderScoring(); } });
+document.querySelector("#next-board").addEventListener("click", () => { cancelPendingBoardAdvance(); const session=readSession(); if (session && activeBoard < session.totalBoards) { activeBoard += 1; activeEntryKey=null; renderScoring(); } });
 document.querySelector("#complete-entry").addEventListener("click", () => {
   const session=readSession(); if (!session) return; const incomplete=[];
   for (let board=1;board<=session.totalBoards;board+=1) { const stored=session.results?.[board]||{}; if (!boardRows(session,board).every((row)=>entryComplete(stored[`${row.round}-${row.table}`]||defaultEntry()))) incomplete.push(board); }
