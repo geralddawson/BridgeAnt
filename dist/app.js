@@ -22,7 +22,7 @@ function currentScoring() { return form.elements.scoring.value; }
 function roundsFor(movement, tables) { return movement === "howell" ? tables * 2 - 1 : tables; }
 
 function showView(name) {
-  const panelName = ["home", "setup", "assign", "tcards", "icards", "scoring"].includes(name) ? name : "placeholder";
+  const panelName = ["home", "setup", "assign", "tcards", "icards", "scoring", "results"].includes(name) ? name : "placeholder";
   panels.forEach((panel) => panel.classList.toggle("is-visible", panel.dataset.viewPanel === panelName));
   navButtons.forEach((button) => button.classList.toggle("is-active", button.dataset.view === name));
   if (panelName === "placeholder") {
@@ -35,7 +35,8 @@ function showView(name) {
   if (panelName === "tcards") renderTCards();
   if (panelName === "icards") renderICards();
   if (panelName === "scoring") renderScoring();
-  else cancelPendingBoardAdvance();
+  if (panelName === "results") renderResults();
+  if (panelName !== "scoring") cancelPendingBoardAdvance();
 }
 
 function rebuildTableOptions() {
@@ -282,6 +283,140 @@ function boardRows(session, board) {
 function defaultEntry() { return { contract:"", level:"", suit:"", doubled:"", declarer:"", result:"", adjustment:"normal", status:"played", leadSuit:"", leadRank:"" }; }
 function entryComplete(entry) { return entry.status === "notplayed" || entry.adjustment !== "normal" || entry.contract === "pass" || Boolean(entry.level && entry.suit && entry.declarer && entry.result !== ""); }
 
+function travellerRecords(session, board) {
+  return boardRows(session, board).map((row) => {
+    const key = `${row.round}-${row.table}`;
+    const entry = { ...defaultEntry(), ...(session.results?.[board]?.[key] || {}) };
+    return { ...row, key, entry, score: duplicateScore(entry, board) };
+  });
+}
+
+function matchpointScoresForBoard(session, board) {
+  const records = travellerRecords(session, board);
+  const eligible = records.filter(({ entry, score }) => score !== null || entry.adjustment !== "normal");
+  if (!eligible.length) return new Map();
+  const top = 2 * (eligible.length - 1);
+  const scored = records.filter(({ entry, score }) => entry.adjustment === "normal" && score !== null);
+  const result = new Map();
+  scored.forEach((record) => {
+    let ns = 0;
+    scored.forEach((other) => {
+      if (record.key === other.key) return;
+      if (record.score > other.score) ns += 2;
+      else if (record.score === other.score) ns += 1;
+    });
+    result.set(record.key, { ns, ew: top - ns, top });
+  });
+  records.forEach((record) => {
+    const percentage = { ave:0.5, "ave+":0.6, "ave-":0.4 }[record.entry.adjustment];
+    if (percentage !== undefined) result.set(record.key, { ns:top * percentage, ew:top * (1 - percentage), top });
+  });
+  return result;
+}
+
+function impsFromDifference(value) {
+  const bounds = [10,40,80,120,160,210,260,310,360,420,490,590,740,890,1090,1290,1490,1740,1990,2240,2490,2990,3490,3990];
+  const index = bounds.findIndex((bound) => Math.abs(value) <= bound);
+  return index < 0 ? 24 : index;
+}
+
+function crossImpScoresForBoard(session, board) {
+  const records = travellerRecords(session, board);
+  const scored = records.filter(({ score }) => score !== null);
+  const result = new Map();
+  records.forEach((record) => {
+    if (!entryComplete(record.entry)) return;
+    if (scored.length < 2 || record.score === null) { result.set(record.key, { ns:0, ew:0 }); return; }
+    let total = 0;
+    scored.forEach((other) => {
+      if (record.key === other.key) return;
+      const difference = record.score - other.score;
+      total += (difference >= 0 ? 1 : -1) * impsFromDifference(difference);
+    });
+    const ns = total / (scored.length - 1);
+    result.set(record.key, { ns, ew:-ns });
+  });
+  return result;
+}
+
+function boardCalculatedScores(session, board) {
+  return session.scoring === "imps" ? crossImpScoresForBoard(session, board) : matchpointScoresForBoard(session, board);
+}
+
+function assignmentKeyForPair(session, pair) {
+  if (session.movement === "howell") return String(pair);
+  return pair <= session.tables ? `NS-${pair}` : `EW-${pair - session.tables}`;
+}
+
+function playerNamesForPair(session, pair) {
+  const ids = session.assignments?.[assignmentKeyForPair(session, pair)] || [];
+  const members = readMembers();
+  return ids.map((id) => members.find((member) => member.id === id)?.name).filter(Boolean).join(" & ");
+}
+
+function sessionIsComplete(session) {
+  if (!session) return false;
+  for (let board = 1; board <= session.totalBoards; board += 1) {
+    const stored = session.results?.[board] || {};
+    if (!boardRows(session, board).every((row) => entryComplete({ ...defaultEntry(), ...(stored[`${row.round}-${row.table}`] || {}) }))) return false;
+  }
+  return true;
+}
+
+function sessionStandings(session) {
+  const totals = new Map();
+  const addMatchpoints = (pair, points, top) => { const current=totals.get(pair)||{pair,totalMP:0,totalTop:0}; current.totalMP+=points; current.totalTop+=top; totals.set(pair,current); };
+  const addImps = (pair, points) => { const current=totals.get(pair)||{pair,totalIMPs:0}; current.totalIMPs+=points; totals.set(pair,current); };
+  for (let board = 1; board <= session.totalBoards; board += 1) {
+    const calculated = boardCalculatedScores(session, board);
+    travellerRecords(session, board).forEach((record) => {
+      const score = calculated.get(record.key); if (!score) return;
+      if (session.scoring === "imps") { addImps(record.ns,score.ns); addImps(record.ew,score.ew); }
+      else { addMatchpoints(record.ns,score.ns,score.top); addMatchpoints(record.ew,score.ew,score.top); }
+    });
+  }
+  const values = [...totals.values()].map((item) => session.scoring === "imps" ? { ...item, score:item.totalIMPs } : { ...item, percentage:item.totalTop ? item.totalMP / item.totalTop : 0, score:item.totalTop ? item.totalMP / item.totalTop * 100 : 0 });
+  const sortField = (field) => field.sort((a,b)=>b.score-a.score || a.pair-b.pair);
+  if (session.movement === "mitchell") return [sortField(values.filter((item)=>item.pair<=session.tables)),sortField(values.filter((item)=>item.pair>session.tables))];
+  return [sortField(values)];
+}
+
+function rankedField(field) {
+  let rank = 0;
+  return field.map((item,index) => { if (index === 0 || Math.abs(item.score - field[index-1].score) >= 0.1) rank=index+1; return { ...item, rank }; });
+}
+
+function roundedMasterpoints(value) {
+  const scaled=value*100; const lower=Math.floor(scaled); const fraction=scaled-lower;
+  const rounded=fraction>0.500000001 ? lower+1 : fraction<0.499999999 ? lower : lower%2===0 ? lower : lower+1;
+  return rounded/100;
+}
+
+function placingAward(place,winner) { return place===1 ? winner : place===2 ? winner*0.7 : winner/(place-1); }
+
+function masterpointAwards(session, fields) {
+  const directional=session.movement === "mitchell"; const minimumTables=directional ? 4 : 2;
+  if (session.tables < minimumTables || session.totalBoards < 12) return new Map();
+  const weight=(session.masterpointColour||"green") === "red" ? 2.5 : 1.5;
+  const winner=session.tables*(directional ? 0.02 : 0.04)*weight*Math.min(1,session.totalBoards/24);
+  const awards=new Map();
+  fields.forEach((field) => {
+    const awardPlaces=Math.floor(field.length/2); let index=0;
+    while(index<field.length) {
+      let tiedEnd=index;
+      while(tiedEnd+1<field.length && Math.abs(field[tiedEnd].score-field[tiedEnd+1].score)<0.1) tiedEnd+=1;
+      if(index<awardPlaces) {
+        const last=Math.min(tiedEnd,awardPlaces-1); let available=0;
+        for(let place=index;place<=last;place+=1) available+=placingAward(place+1,winner);
+        const shared=roundedMasterpoints(available/(tiedEnd-index+1));
+        for(let tied=index;tied<=tiedEnd;tied+=1) awards.set(field[tied].pair,shared);
+      }
+      index=tiedEnd+1;
+    }
+  });
+  return awards;
+}
+
 function saveTravellerEntry(session, board, key, entry) {
   session.results = session.results || {}; session.results[board] = session.results[board] || {}; session.results[board][key] = entry; localStorage.setItem(storageKey, JSON.stringify(session));
 }
@@ -317,7 +452,7 @@ function cancelPendingBoardAdvance() {
 
 function renderQuickEntry(session, row, key, entry) {
   const disabled = !row; document.querySelector("#quick-entry").classList.toggle("is-disabled", disabled);
-  document.querySelector("#selected-entry-hint").textContent = row ? `Entering ${pairLabelForNumber(session,row.ns)} v ${pairLabelForNumber(session,row.ew)} · Round ${row.round}, Table ${row.table}` : "Select a pairing below, then use the buttons above.";
+  document.querySelector("#selected-entry-hint").textContent = row ? `Entering ${pairLabelForNumber(session,row.ns)} v ${pairLabelForNumber(session,row.ew)} · Round ${row.round}, Table ${row.table}` : "Select a pairing, then use the buttons alongside.";
   if (!row) { ["quick-level","quick-suit","quick-double","quick-declarer","quick-lead-suit","quick-lead-rank","quick-result","quick-offset","quick-status","quick-adjustment"].forEach((id)=>document.querySelector(`#${id}`).replaceChildren()); return; }
   const commit = (changes,advance=false) => { cancelPendingBoardAdvance(); Object.assign(entry,changes); saveTravellerEntry(session,activeBoard,key,entry); if(advance) advanceAfterEntry(session,key); renderScoring(); };
   quickRack("quick-level",[[1,"1"],[2,"2"],[3,"3"],[4,"4"],[5,"5"],[6,"6"],[7,"7"]],entry.level,(value)=>commit({level:value,contract:"bid"}));
@@ -353,18 +488,58 @@ function renderScoring() {
   document.querySelector("#board-vulnerability").textContent = `Vulnerability · ${vulnerabilityForBoard(activeBoard)}`;
   const rows = boardRows(session, activeBoard);
   document.querySelector("#board-entry-description").textContent = `${rows.length} result${rows.length === 1 ? "" : "s"} expected · ${session.scoring === "imps" ? "IMPs" : "Matchpoints"}`;
+  document.querySelector("#board-score-heading-ns").textContent = session.scoring === "imps" ? "NS X-IMPs" : "NS MPs";
+  document.querySelector("#board-score-heading-ew").textContent = session.scoring === "imps" ? "EW X-IMPs" : "EW MPs";
   document.querySelector("#previous-board").disabled = activeBoard === 1; document.querySelector("#next-board").disabled = activeBoard === session.totalBoards;
   if (unavailable) { renderQuickEntry(session,null,null,defaultEntry()); return; }
   if (!rows.some((row)=>`${row.round}-${row.table}`===activeEntryKey)) activeEntryKey=rows.length ? `${rows[0].round}-${rows[0].table}` : null;
+  const calculatedScores=boardCalculatedScores(session,activeBoard);
   rows.forEach((movementRow) => {
     const key = `${movementRow.round}-${movementRow.table}`; const entry = { ...defaultEntry(), ...(session.results?.[activeBoard]?.[key] || {}) }; const tr = document.createElement("tr"); tr.className=key===activeEntryKey ? "is-active" : ""; tr.tabIndex=0; tr.addEventListener("click",()=>{activeEntryKey=key;renderScoring();}); tr.addEventListener("keydown",(event)=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();activeEntryKey=key;renderScoring();}});
     const pairing=document.createElement("td"); pairing.innerHTML=`<strong>${pairLabelForNumber(session,movementRow.ns)} v ${pairLabelForNumber(session,movementRow.ew)}</strong><small>Round ${movementRow.round} · Table ${movementRow.table}</small>`;
     const contractCell=document.createElement("td"); contractCell.innerHTML=entryContractLabel(entry);
     const resultCell=document.createElement("td"); resultCell.textContent=entry.contract === "pass" ? "PO" : entry.status === "notplayed" ? "NP" : entry.result === "" ? "—" : Number(entry.result)===0 ? "=" : Number(entry.result)>0 ? `+${entry.result}` : entry.result;
     const score=duplicateScore(entry,activeBoard); const scoreCell=document.createElement("td"); scoreCell.className="score-cell"; scoreCell.textContent=score===null ? (entry.adjustment==="normal" ? "—" : entry.adjustment.toUpperCase()) : score>0 ? `+${score}` : String(score);
-    tr.append(pairing,contractCell,resultCell,scoreCell); tbody.append(tr);
+    const calculated=calculatedScores.get(key); const nsCalculated=document.createElement("td"); const ewCalculated=document.createElement("td"); nsCalculated.className="calculated-score-cell"; ewCalculated.className="calculated-score-cell";
+    const calculatedLabel=(value)=>calculated ? (session.scoring === "imps" ? `${value>0?"+":""}${value.toFixed(1)}` : Number.isInteger(value) ? String(value) : value.toFixed(1)) : "—";
+    nsCalculated.textContent=calculatedLabel(calculated?.ns); ewCalculated.textContent=calculatedLabel(calculated?.ew);
+    tr.append(pairing,contractCell,resultCell,scoreCell,nsCalculated,ewCalculated); tbody.append(tr);
   });
   const activeRow=rows.find((row)=>`${row.round}-${row.table}`===activeEntryKey); const activeEntry={...defaultEntry(),...(session.results?.[activeBoard]?.[activeEntryKey]||{})}; renderQuickEntry(session,activeRow,activeEntryKey,activeEntry);
+}
+
+function resultFieldTitle(session,index) {
+  if (session.movement !== "mitchell") return "Overall field";
+  return index === 0 ? "North–South" : "East–West";
+}
+
+function renderResults() {
+  const session=readSession(); const notice=document.querySelector("#results-notice"); const fieldsContainer=document.querySelector("#results-fields"); const summary=document.querySelector("#results-summary"); const exportButton=document.querySelector("#export-results");
+  fieldsContainer.replaceChildren(); summary.replaceChildren();
+  const colour=session?.masterpointColour||"green";
+  document.querySelectorAll("[data-masterpoint-colour]").forEach((button)=>button.classList.toggle("is-selected",button.dataset.masterpointColour===colour));
+  const message=!session ? "Prepare a session before calculating results." : !session.assignmentsConfirmedAt ? "Complete and save the player assignments first." : !sessionIsComplete(session) ? "Complete every traveller entry before calculating the final standings." : null;
+  notice.classList.toggle("is-hidden",!message); notice.textContent=message||""; exportButton.disabled=Boolean(message);
+  if(!session) { document.querySelector("#results-description").textContent="Complete the travellers to calculate the final standings."; return; }
+  document.querySelector("#results-description").textContent=`${session.movement === "howell" ? "Howell" : "Mitchell"} · ${session.tables} tables · ${session.totalBoards} boards · ${session.scoring === "imps" ? "Cross-IMPs" : "Matchpoints"}`;
+  if(message) return;
+  const fields=sessionStandings(session).map(rankedField); const awards=masterpointAwards(session,fields); const colourName=colour === "red" ? "Red" : "Green";
+  [["Scoring",session.scoring === "imps" ? "Cross-IMPs" : "Matchpoints"],["Boards",session.totalBoards],["Masterpoints",colourName],["Pairs",fields.reduce((total,field)=>total+field.length,0)]].forEach(([label,value])=>{const item=document.createElement("div");const small=document.createElement("span");const strong=document.createElement("strong");small.textContent=label;strong.textContent=value;item.append(small,strong);summary.append(item);});
+  fields.forEach((field,index)=>{
+    const article=document.createElement("article"); article.className="results-field"; const heading=document.createElement("h2"); heading.textContent=resultFieldTitle(session,index);
+    const table=document.createElement("table"); table.className="results-table"; const thead=document.createElement("thead"); const header=document.createElement("tr");
+    const headers=session.scoring === "imps" ? ["Rank","Pair","Players","IMPs",colourName] : ["Rank","Pair","Players","Matchpoints","Top","Percentage",colourName];
+    headers.forEach((label)=>{const th=document.createElement("th");th.textContent=label;header.append(th);}); thead.append(header); const tbody=document.createElement("tbody");
+    field.forEach((result)=>{const tr=document.createElement("tr");const values=session.scoring === "imps" ? [result.rank,pairLabelForNumber(session,result.pair),playerNamesForPair(session,result.pair),result.totalIMPs.toFixed(1),awards.get(result.pair)?.toFixed(2)||""] : [result.rank,pairLabelForNumber(session,result.pair),playerNamesForPair(session,result.pair),result.totalMP.toFixed(1),result.totalTop,`${result.score.toFixed(1)}%`,awards.get(result.pair)?.toFixed(2)||""]; values.forEach((value,valueIndex)=>{const td=document.createElement("td");td.textContent=value;if(valueIndex===values.length-1&&value)td.className=`masterpoint-value is-${colour}`;tr.append(td);});tbody.append(tr);});
+    table.append(thead,tbody);article.append(heading,table);fieldsContainer.append(article);
+  });
+  if(!awards.size) { const note=document.createElement("p");note.className="results-note";note.textContent="This session does not meet the minimum table or 12-board requirement for Australian club masterpoints.";fieldsContainer.append(note); }
+}
+
+function finalResultsCSV(session) {
+  const fields=sessionStandings(session).map(rankedField); const awards=masterpointAwards(session,fields); const colour=(session.masterpointColour||"green") === "red" ? "Red" : "Green"; const lines=[["FireAnt final results"],["Movement",session.movement === "howell" ? "Howell" : "Mitchell"],["Tables",session.tables],["Boards",session.totalBoards],["Scoring",session.scoring === "imps" ? "Cross-IMPs" : "Matchpoints"],["Masterpoints",colour],[]];
+  fields.forEach((field,index)=>{if(fields.length>1)lines.push([resultFieldTitle(session,index)]);lines.push(session.scoring === "imps" ? ["Rank","Pair","Players","IMPs",colour] : ["Rank","Pair","Players","Matchpoints","Top","Percentage",colour]);field.forEach((result)=>lines.push(session.scoring === "imps" ? [result.rank,pairLabelForNumber(session,result.pair),playerNamesForPair(session,result.pair),result.totalIMPs.toFixed(1),awards.get(result.pair)?.toFixed(2)||""] : [result.rank,pairLabelForNumber(session,result.pair),playerNamesForPair(session,result.pair),result.totalMP.toFixed(1),result.totalTop,`${result.score.toFixed(1)}%`,awards.get(result.pair)?.toFixed(2)||""]));lines.push([]);});
+  return lines;
 }
 
 function csvCell(value) { const text = String(value); return /[",\n]/.test(text) ? `"${text.replaceAll('"','""')}"` : text; }
@@ -468,9 +643,9 @@ form.addEventListener("submit", (event) => {
   const movement = currentMovement(); const tables = Number(tablesSelect.value); const rounds = roundsFor(movement, tables); const arrowSwitch = arrowInput.value ? Number(arrowInput.value) : null;
   if (movement === "mitchell" && tables % 2 === 0 && !skipInput.checked && !relayInput.checked) { document.querySelector("#form-message").textContent = "For an even-table Mitchell, choose either Skip or Relay before continuing."; return; }
   if (arrowSwitch && (arrowSwitch < 1 || arrowSwitch > rounds)) { document.querySelector("#form-message").textContent = `Arrow switch must be between rounds 1 and ${rounds}.`; return; }
-  const previous = readSession();
-  const sameShape = previous && previous.movement === movement && previous.tables === tables && previous.phantom === phantomInput.checked;
-  const session = { movement, tables, rounds, boardsPerRound: Number(boardsSelect.value), totalBoards: rounds * Number(boardsSelect.value), scoring: currentScoring(), phantom: phantomInput.checked, skip: skipInput.checked, relay: relayInput.checked, arrowSwitch, assignments: sameShape ? (previous.assignments || {}) : {}, savedAt: new Date().toISOString() };
+  const previous = readSession(); const boardsPerRound=Number(boardsSelect.value);
+  const sameShape = previous && previous.movement === movement && previous.tables === tables && previous.boardsPerRound === boardsPerRound && previous.phantom === phantomInput.checked && Boolean(previous.skip) === skipInput.checked && Boolean(previous.relay) === relayInput.checked && (previous.arrowSwitch||null) === arrowSwitch;
+  const session = { movement, tables, rounds, boardsPerRound, totalBoards: rounds * boardsPerRound, scoring: currentScoring(), masterpointColour:previous?.masterpointColour||"green", phantom: phantomInput.checked, skip: skipInput.checked, relay: relayInput.checked, arrowSwitch, assignments: sameShape ? (previous.assignments || {}) : {}, results: sameShape ? (previous.results || {}) : {}, assignmentsConfirmedAt:sameShape ? previous.assignmentsConfirmedAt : null, savedAt: new Date().toISOString() };
   localStorage.setItem(storageKey, JSON.stringify(session)); updateHome(session); showView("assign");
 });
 
@@ -500,8 +675,11 @@ document.querySelector("#next-board").addEventListener("click", () => { cancelPe
 document.querySelector("#complete-entry").addEventListener("click", () => {
   const session=readSession(); if (!session) return; const incomplete=[];
   for (let board=1;board<=session.totalBoards;board+=1) { const stored=session.results?.[board]||{}; if (!boardRows(session,board).every((row)=>entryComplete(stored[`${row.round}-${row.table}`]||defaultEntry()))) incomplete.push(board); }
-  const notice=document.querySelector("#scoring-notice"); notice.classList.remove("is-hidden"); notice.textContent=incomplete.length ? `Incomplete boards: ${incomplete.join(", ")}.` : "All traveller entries are complete. Final scoring will be added in Stage 6.";
+  if (!incomplete.length) { showView("results"); return; }
+  const notice=document.querySelector("#scoring-notice"); notice.classList.remove("is-hidden"); notice.textContent=`Incomplete boards: ${incomplete.join(", ")}.`;
 });
+document.querySelectorAll("[data-masterpoint-colour]").forEach((button)=>button.addEventListener("click",()=>{const session=readSession();if(!session)return;session.masterpointColour=button.dataset.masterpointColour;localStorage.setItem(storageKey,JSON.stringify(session));renderResults();}));
+document.querySelector("#export-results").addEventListener("click",()=>{const session=readSession();if(!session||!sessionIsComplete(session))return;downloadCSV("FireAnt_Final_Results.csv",finalResultsCSV(session));});
 
 loadSessionIntoForm(readSession());
 updateHome();
