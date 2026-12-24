@@ -563,13 +563,13 @@ function travellerResultText(entry) {
 
 function travellersCSV(session) {
   const calculatedHeading=session.scoring === "imps" ? "X-IMPs" : "MPs";
-  const lines=[["FireAnt travellers"],["Movement",session.movement === "howell" ? "Howell" : "Mitchell"],["Tables",session.tables],["Boards",session.totalBoards],["Scoring",session.scoring === "imps" ? "Cross-IMPs" : "Matchpoints"],[],["Board","Vulnerability","Round","Table","NS Pair","NS Players","EW Pair","EW Players","Contract","Lead","Result","Status","Director Adjustment","NS Score",`NS ${calculatedHeading}`,`EW ${calculatedHeading}`]];
+  const lines=[["FireAnt travellers"],["Movement",session.movement === "howell" ? "Howell" : "Mitchell"],["Tables",session.tables],["Boards",session.totalBoards],["Scoring",session.scoring === "imps" ? "Cross-IMPs" : "Matchpoints"],[],["Board","Round","Table","NS Pair","NS Players","EW Pair","EW Players","Contract","Lead","Result","Status","NS Score",`NS ${calculatedHeading}`,`EW ${calculatedHeading}`]];
   for(let board=1;board<=session.totalBoards;board+=1) {
     const calculated=boardCalculatedScores(session,board);
     travellerRecords(session,board).forEach((record)=>{
       const boardScore=calculated.get(record.key); const nsScore=record.score===null ? (record.entry.adjustment==="normal" ? "" : record.entry.adjustment.toUpperCase()) : record.score;
       const calculatedText=(value)=>value===undefined ? "" : session.scoring === "imps" ? value.toFixed(1) : Number.isInteger(value) ? value : value.toFixed(1);
-      lines.push([board,vulnerabilityForBoard(board),record.round,record.table,pairLabelForNumber(session,record.ns),playerNamesForPair(session,record.ns),pairLabelForNumber(session,record.ew),playerNamesForPair(session,record.ew),travellerContractText(record.entry),travellerLeadText(record.entry),travellerResultText(record.entry),record.entry.status === "notplayed" ? "Not Played" : record.entry.contract === "pass" ? "Pass Out" : "Played",record.entry.adjustment === "normal" ? "" : record.entry.adjustment.toUpperCase(),nsScore,calculatedText(boardScore?.ns),calculatedText(boardScore?.ew)]);
+      lines.push([board,record.round,record.table,pairLabelForNumber(session,record.ns),playerNamesForPair(session,record.ns),pairLabelForNumber(session,record.ew),playerNamesForPair(session,record.ew),travellerContractText(record.entry),travellerLeadText(record.entry),travellerResultText(record.entry),record.entry.status === "notplayed" ? "Not Played" : record.entry.contract === "pass" ? "Pass Out" : "Played",nsScore,calculatedText(boardScore?.ns),calculatedText(boardScore?.ew)]);
     });
   }
   return lines;
