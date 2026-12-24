@@ -514,12 +514,12 @@ function resultFieldTitle(session,index) {
 }
 
 function renderResults() {
-  const session=readSession(); const notice=document.querySelector("#results-notice"); const fieldsContainer=document.querySelector("#results-fields"); const summary=document.querySelector("#results-summary"); const exportButton=document.querySelector("#export-results");
+  const session=readSession(); const notice=document.querySelector("#results-notice"); const fieldsContainer=document.querySelector("#results-fields"); const summary=document.querySelector("#results-summary"); const exportButton=document.querySelector("#export-results"); const travellerExportButton=document.querySelector("#export-travellers");
   fieldsContainer.replaceChildren(); summary.replaceChildren();
   const colour=session?.masterpointColour||"green";
   document.querySelectorAll("[data-masterpoint-colour]").forEach((button)=>button.classList.toggle("is-selected",button.dataset.masterpointColour===colour));
   const message=!session ? "Prepare a session before calculating results." : !session.assignmentsConfirmedAt ? "Complete and save the player assignments first." : !sessionIsComplete(session) ? "Complete every traveller entry before calculating the final standings." : null;
-  notice.classList.toggle("is-hidden",!message); notice.textContent=message||""; exportButton.disabled=Boolean(message);
+  notice.classList.toggle("is-hidden",!message); notice.textContent=message||""; exportButton.disabled=Boolean(message); travellerExportButton.disabled=!session||!session.assignmentsConfirmedAt;
   if(!session) { document.querySelector("#results-description").textContent="Complete the travellers to calculate the final standings."; return; }
   document.querySelector("#results-description").textContent=`${session.movement === "howell" ? "Howell" : "Mitchell"} · ${session.tables} tables · ${session.totalBoards} boards · ${session.scoring === "imps" ? "Cross-IMPs" : "Matchpoints"}`;
   if(message) return;
@@ -539,6 +539,39 @@ function renderResults() {
 function finalResultsCSV(session) {
   const fields=sessionStandings(session).map(rankedField); const awards=masterpointAwards(session,fields); const colour=(session.masterpointColour||"green") === "red" ? "Red" : "Green"; const lines=[["FireAnt final results"],["Movement",session.movement === "howell" ? "Howell" : "Mitchell"],["Tables",session.tables],["Boards",session.totalBoards],["Scoring",session.scoring === "imps" ? "Cross-IMPs" : "Matchpoints"],["Masterpoints",colour],[]];
   fields.forEach((field,index)=>{if(fields.length>1)lines.push([resultFieldTitle(session,index)]);lines.push(session.scoring === "imps" ? ["Rank","Pair","Players","IMPs",colour] : ["Rank","Pair","Players","Matchpoints","Top","Percentage",colour]);field.forEach((result)=>lines.push(session.scoring === "imps" ? [result.rank,pairLabelForNumber(session,result.pair),playerNamesForPair(session,result.pair),result.totalIMPs.toFixed(1),awards.get(result.pair)?.toFixed(2)||""] : [result.rank,pairLabelForNumber(session,result.pair),playerNamesForPair(session,result.pair),result.totalMP.toFixed(1),result.totalTop,`${result.score.toFixed(1)}%`,awards.get(result.pair)?.toFixed(2)||""]));lines.push([]);});
+  return lines;
+}
+
+function travellerContractText(entry) {
+  if (entry.contract === "pass") return "Pass Out";
+  if (entry.status === "notplayed" || !entry.level || !entry.suit) return "";
+  const suit={ C:"♣️",D:"♢",H:"♡",S:"♠️",NT:"NT" }[entry.suit];
+  return `${entry.level}${suit}${entry.doubled ? entry.doubled.toUpperCase() : ""}${entry.declarer ? ` by ${entry.declarer}` : ""}`;
+}
+
+function travellerLeadText(entry) {
+  if (!entry.leadSuit) return "";
+  return `${{ C:"♣️",D:"♢",H:"♡",S:"♠️" }[entry.leadSuit]}${entry.leadRank||""}`;
+}
+
+function travellerResultText(entry) {
+  if (entry.contract === "pass") return "PO";
+  if (entry.status === "notplayed") return "NP";
+  if (entry.result === "") return "";
+  const value=Number(entry.result); return value===0 ? "=" : value>0 ? `+${value}` : String(value);
+}
+
+function travellersCSV(session) {
+  const calculatedHeading=session.scoring === "imps" ? "X-IMPs" : "MPs";
+  const lines=[["FireAnt travellers"],["Movement",session.movement === "howell" ? "Howell" : "Mitchell"],["Tables",session.tables],["Boards",session.totalBoards],["Scoring",session.scoring === "imps" ? "Cross-IMPs" : "Matchpoints"],[],["Board","Vulnerability","Round","Table","NS Pair","NS Players","EW Pair","EW Players","Contract","Lead","Result","Status","Director Adjustment","NS Score",`NS ${calculatedHeading}`,`EW ${calculatedHeading}`]];
+  for(let board=1;board<=session.totalBoards;board+=1) {
+    const calculated=boardCalculatedScores(session,board);
+    travellerRecords(session,board).forEach((record)=>{
+      const boardScore=calculated.get(record.key); const nsScore=record.score===null ? (record.entry.adjustment==="normal" ? "" : record.entry.adjustment.toUpperCase()) : record.score;
+      const calculatedText=(value)=>value===undefined ? "" : session.scoring === "imps" ? value.toFixed(1) : Number.isInteger(value) ? value : value.toFixed(1);
+      lines.push([board,vulnerabilityForBoard(board),record.round,record.table,pairLabelForNumber(session,record.ns),playerNamesForPair(session,record.ns),pairLabelForNumber(session,record.ew),playerNamesForPair(session,record.ew),travellerContractText(record.entry),travellerLeadText(record.entry),travellerResultText(record.entry),record.entry.status === "notplayed" ? "Not Played" : record.entry.contract === "pass" ? "Pass Out" : "Played",record.entry.adjustment === "normal" ? "" : record.entry.adjustment.toUpperCase(),nsScore,calculatedText(boardScore?.ns),calculatedText(boardScore?.ew)]);
+    });
+  }
   return lines;
 }
 
@@ -679,6 +712,7 @@ document.querySelector("#complete-entry").addEventListener("click", () => {
   const notice=document.querySelector("#scoring-notice"); notice.classList.remove("is-hidden"); notice.textContent=`Incomplete boards: ${incomplete.join(", ")}.`;
 });
 document.querySelectorAll("[data-masterpoint-colour]").forEach((button)=>button.addEventListener("click",()=>{const session=readSession();if(!session)return;session.masterpointColour=button.dataset.masterpointColour;localStorage.setItem(storageKey,JSON.stringify(session));renderResults();}));
+document.querySelector("#export-travellers").addEventListener("click",()=>{const session=readSession();if(!session||!session.assignmentsConfirmedAt)return;downloadCSV("FireAnt_Travellers.csv",travellersCSV(session));});
 document.querySelector("#export-results").addEventListener("click",()=>{const session=readSession();if(!session||!sessionIsComplete(session))return;downloadCSV("FireAnt_Final_Results.csv",finalResultsCSV(session));});
 
 loadSessionIntoForm(readSession());
