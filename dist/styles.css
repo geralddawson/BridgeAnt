@@ -841,23 +841,41 @@ p {
 
 .traveller-wrap {
   width: 100%;
-  margin-top: 24px;
+  margin-top: 14px;
   overflow-x: auto;
 }
 
+.scoring-entry-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(440px, 500px);
+  gap: 22px;
+  align-items: start;
+  margin-top: 20px;
+}
+
+.traveller-data {
+  min-width: 0;
+}
+
 .quick-entry {
-  margin-top: 22px;
+  position: sticky;
+  top: 18px;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px 28px;
+  gap: 15px 14px;
+  padding: 18px;
+  border: 1px solid rgba(21, 37, 31, 0.12);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.28);
+  box-shadow: 0 12px 24px rgba(41, 45, 40, 0.08);
 }
 
 .quick-contract-line {
+  display: contents;
+}
+
+.quick-group.quick-wide {
   grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 0.8fr) minmax(0, 0.8fr);
-  gap: 16px;
-  align-items: start;
 }
 
 .quick-entry.is-disabled {
@@ -886,6 +904,16 @@ p {
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
+}
+
+#quick-lead-rank {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+#quick-lead-rank .quick-button {
+  min-width: 0;
+  padding-inline: 6px;
 }
 
 .quick-button {
@@ -938,7 +966,7 @@ p {
 }
 
 .selected-entry-hint {
-  margin-top: 20px;
+  margin-top: 0;
   border-radius: 10px;
   padding: 11px 14px;
   color: var(--ink);
@@ -1101,6 +1129,15 @@ p {
     overflow-x: auto;
   }
 
+  .scoring-entry-workspace {
+    grid-template-columns: 1fr;
+  }
+
+  .quick-entry {
+    position: static;
+    order: -1;
+  }
+
   .hero,
   .content-grid,
   .stage-panel {
@@ -1120,12 +1157,7 @@ p {
 
   .form-grid,
   .option-grid,
-  .add-member,
-  .quick-entry {
-    grid-template-columns: 1fr;
-  }
-
-  .quick-contract-line {
+  .add-member {
     grid-template-columns: 1fr;
   }
 
