@@ -297,7 +297,8 @@ function entryContractLabel(entry) {
 
 function quickRack(id, options, selected, onSelect) {
   const rack = document.querySelector(`#${id}`); rack.replaceChildren();
-  options.forEach(([value,label]) => { const button=document.createElement("button"); button.type="button"; button.textContent=label; button.className=`quick-button${String(value)===String(selected) ? " is-selected" : ""}`; if (label === "♡" || label === "♢") button.classList.add("has-outline-suit"); button.addEventListener("click",()=>onSelect(value)); rack.append(button); });
+  const hasSelection = selected !== "" && selected !== null && selected !== undefined;
+  options.forEach(([value,label]) => { const button=document.createElement("button"); const isClear=value === "" && label === "Clear"; button.type="button"; button.textContent=label; button.className=`quick-button${!isClear && String(value)===String(selected) ? " is-selected" : ""}${isClear ? ` is-clear${hasSelection ? " is-available" : ""}` : ""}`; if (label === "♡" || label === "♢") button.classList.add("has-outline-suit"); button.addEventListener("click",()=>onSelect(value)); rack.append(button); });
 }
 
 function advanceAfterEntry(session, key) {

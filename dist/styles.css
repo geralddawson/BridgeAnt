@@ -907,8 +907,18 @@ p {
   box-shadow: inset 0 0 0 1px rgba(17, 17, 17, 0.08);
 }
 
-.quick-button:last-child {
+.quick-button.is-clear {
   color: var(--muted);
+  background: rgba(255, 255, 255, 0.22);
+  border-color: rgba(21, 37, 31, 0.08);
+  opacity: 0.5;
+}
+
+.quick-button.is-clear.is-available {
+  color: #254b36;
+  background: #d6eadb;
+  border-color: #a9cfb4;
+  opacity: 1;
 }
 
 .quick-button.has-outline-suit {
