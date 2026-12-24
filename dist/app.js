@@ -297,8 +297,8 @@ function entryContractLabel(entry) {
 
 function quickRack(id, options, selected, onSelect) {
   const rack = document.querySelector(`#${id}`); rack.replaceChildren();
-  const hasSelection = selected !== "" && selected !== null && selected !== undefined;
-  options.forEach(([value,label]) => { const button=document.createElement("button"); const isClear=value === "" && label === "Clear"; button.type="button"; button.textContent=label; button.className=`quick-button${!isClear && String(value)===String(selected) ? " is-selected" : ""}${isClear ? ` is-clear${hasSelection ? " is-available" : ""}` : ""}`; if (label === "♡" || label === "♢") button.classList.add("has-outline-suit"); button.addEventListener("click",()=>onSelect(value)); rack.append(button); });
+  const clearAvailable = selected !== "" && selected !== null && selected !== undefined && selected !== "played" && selected !== "normal";
+  options.forEach(([value,label]) => { const button=document.createElement("button"); const isClear=label === "Clear"; button.type="button"; button.textContent=label; button.className=`quick-button${!isClear && String(value)===String(selected) ? " is-selected" : ""}${isClear ? ` is-clear${clearAvailable ? " is-available" : ""}` : ""}`; if (label === "♡" || label === "♢") button.classList.add("has-outline-suit"); button.addEventListener("click",()=>onSelect(value)); rack.append(button); });
 }
 
 function advanceAfterEntry(session, key) {
@@ -320,14 +320,14 @@ function renderQuickEntry(session, row, key, entry) {
   document.querySelector("#selected-entry-hint").textContent = row ? `Entering ${pairLabelForNumber(session,row.ns)} v ${pairLabelForNumber(session,row.ew)} · Round ${row.round}, Table ${row.table}` : "Select a pairing below, then use the buttons above.";
   if (!row) { ["quick-level","quick-suit","quick-double","quick-declarer","quick-lead-suit","quick-lead-rank","quick-result","quick-offset","quick-status","quick-adjustment"].forEach((id)=>document.querySelector(`#${id}`).replaceChildren()); return; }
   const commit = (changes,advance=false) => { cancelPendingBoardAdvance(); Object.assign(entry,changes); saveTravellerEntry(session,activeBoard,key,entry); if(advance) advanceAfterEntry(session,key); renderScoring(); };
-  quickRack("quick-level",[[1,"1"],[2,"2"],[3,"3"],[4,"4"],[5,"5"],[6,"6"],[7,"7"],["","Clear"]],entry.level,(value)=>commit({level:value,contract:value ? "bid" : ""}));
-  quickRack("quick-suit",[["C","♣️"],["D","♢"],["H","♡"],["S","♠️"],["NT","NT"],["","Clear"]],entry.suit,(value)=>commit({suit:value,contract:value ? "bid" : entry.contract}));
+  quickRack("quick-level",[[1,"1"],[2,"2"],[3,"3"],[4,"4"],[5,"5"],[6,"6"],[7,"7"]],entry.level,(value)=>commit({level:value,contract:"bid"}));
+  quickRack("quick-suit",[["C","♣️"],["D","♢"],["H","♡"],["S","♠️"],["NT","NT"]],entry.suit,(value)=>commit({suit:value,contract:"bid"}));
   quickRack("quick-double",[["x","X"],["xx","XX"],["","Clear"]],entry.doubled,(value)=>commit({doubled:value}));
-  quickRack("quick-declarer",[["N","N"],["E","E"],["S","S"],["W","W"],["","Clear"]],entry.declarer,(value)=>commit({declarer:value}));
-  quickRack("quick-lead-suit",[["C","♣️"],["D","♢"],["H","♡"],["S","♠️"],["","Clear"]],entry.leadSuit,(value)=>commit({leadSuit:value}));
-  quickRack("quick-lead-rank",[["2","2"],["3","3"],["4","4"],["5","5"],["6","6"],["7","7"],["8","8"],["9","9"],["10","10"],["A","A"],["K","K"],["Q","Q"],["J","J"],["","Clear"]],entry.leadRank,(value)=>commit({leadRank:value}));
+  quickRack("quick-declarer",[["N","N"],["E","E"],["S","S"],["W","W"]],entry.declarer,(value)=>commit({declarer:value}));
+  quickRack("quick-lead-suit",[["C","♣️"],["D","♢"],["H","♡"],["S","♠️"]],entry.leadSuit,(value)=>commit({leadSuit:value}));
+  quickRack("quick-lead-rank",[["2","2"],["3","3"],["4","4"],["5","5"],["6","6"],["7","7"],["8","8"],["9","9"],["10","10"],["A","A"],["K","K"],["Q","Q"],["J","J"]],entry.leadRank,(value)=>commit({leadRank:value}));
   const resultMode = entry.result === "" ? "" : Number(entry.result) === 0 ? "=" : Number(entry.result) > 0 ? "+" : "-";
-  quickRack("quick-result",[["=","="],["+","+"],["-","−"],["","Clear"]],resultMode,(value)=>{ if (!value) commit({result:""}); else if (value === "=") commit({result:"0"},true); else commit({result:value === "+" ? "1" : "-1"}); });
+  quickRack("quick-result",[["=","="],["+","+"],["-","−"]],resultMode,(value)=>{ if (value === "=") commit({result:"0"},true); else commit({result:value === "+" ? "1" : "-1"}); });
   const maxOffset = resultMode === "+" ? Math.max(0,7-Number(entry.level||7)) : resultMode === "-" ? Number(entry.level||1)+6 : 0;
   quickRack("quick-offset",Array.from({length:maxOffset},(_,index)=>[index+1,String(index+1)]),Math.abs(Number(entry.result||0)),(value)=>commit({result:String(resultMode === "-" ? -Number(value) : Number(value))},true));
   quickRack("quick-status",[["played","Played"],["pass","Pass Out"],["notplayed","Not Played"],["clear","Clear"]],entry.contract === "pass" ? "pass" : entry.status,(value)=>{ if(value === "pass") commit({contract:"pass",status:"played",level:"",suit:"",doubled:"",declarer:"",result:"",adjustment:"normal"},true); else if(value === "notplayed") commit({contract:"",status:"notplayed",level:"",suit:"",doubled:"",declarer:"",result:""}); else if(value === "clear") commit(defaultEntry()); else commit({status:"played",contract:entry.contract === "pass" ? "" : entry.contract,adjustment:"normal"}); });
