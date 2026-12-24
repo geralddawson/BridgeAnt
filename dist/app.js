@@ -291,7 +291,7 @@ function entryContractLabel(entry) {
   if (entry.status === "notplayed") return entry.adjustment === "normal" ? "Not Played" : `Not Played · ${entry.adjustment.toUpperCase()}`;
   if (!entry.level || !entry.suit) return "—";
   const suit = { C:"♣️", D:'<span class="outline-suit">♢</span>', H:'<span class="outline-suit">♡</span>', S:"♠️", NT:"NT" }[entry.suit];
-  const lead = entry.leadSuit && entry.leadRank ? ` · Lead ${{ C:"♣️", D:'<span class="outline-suit">♢</span>', H:'<span class="outline-suit">♡</span>', S:"♠️" }[entry.leadSuit]}${entry.leadRank}` : "";
+  const lead = entry.leadSuit ? ` · Lead ${{ C:"♣️", D:'<span class="outline-suit">♢</span>', H:'<span class="outline-suit">♡</span>', S:"♠️" }[entry.leadSuit]}${entry.leadRank || ""}` : "";
   return `${entry.level}${suit}${entry.doubled ? entry.doubled.toUpperCase() : ""}${entry.declarer ? ` by ${entry.declarer}` : ""}${lead}`;
 }
 
