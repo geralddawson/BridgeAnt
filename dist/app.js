@@ -120,7 +120,7 @@ function migrateLegacySession() {
   if(!current.id || !readLibrary().some((item)=>item.id===current.id)) saveSession(current);
 }
 function sessionDisplayName(session) { return session?.name?.trim() || "Untitled Session"; }
-function safeFilename(value) { return value.trim().replace(/[^a-z0-9]+/gi,"_").replace(/^_+|_+$/g,"") || "FireAnt_Session"; }
+function safeFilename(value) { return value.trim().replace(/[^a-z0-9]+/gi,"_").replace(/^_+|_+$/g,"") || "BridgeAnt_Session"; }
 
 function pairKeysFor(session) {
   if (!session) return [];
@@ -565,7 +565,7 @@ function renderResults() {
 }
 
 function finalResultsCSV(session) {
-  const fields=sessionStandings(session).map(rankedField); const awards=masterpointAwards(session,fields); const colour=(session.masterpointColour||"green") === "red" ? "Red" : "Green"; const lines=[[sessionDisplayName(session)],["FireAnt final results"],["Movement",session.movement === "howell" ? "Howell" : "Mitchell"],["Tables",session.tables],["Boards",session.totalBoards],["Scoring",session.scoring === "imps" ? "Cross-IMPs" : "Matchpoints"],["Masterpoints",colour],[]];
+  const fields=sessionStandings(session).map(rankedField); const awards=masterpointAwards(session,fields); const colour=(session.masterpointColour||"green") === "red" ? "Red" : "Green"; const lines=[[sessionDisplayName(session)],["BridgeAnt final results"],["Movement",session.movement === "howell" ? "Howell" : "Mitchell"],["Tables",session.tables],["Boards",session.totalBoards],["Scoring",session.scoring === "imps" ? "Cross-IMPs" : "Matchpoints"],["Masterpoints",colour],[]];
   fields.forEach((field,index)=>{if(fields.length>1)lines.push([resultFieldTitle(session,index)]);lines.push(session.scoring === "imps" ? ["Rank","Pair","Players","IMPs",colour] : ["Rank","Pair","Players","Matchpoints","Top","Percentage",colour]);field.forEach((result)=>lines.push(session.scoring === "imps" ? [result.rank,pairLabelForNumber(session,result.pair),playerNamesForPair(session,result.pair),result.totalIMPs.toFixed(1),awards.get(result.pair)?.toFixed(2)||""] : [result.rank,pairLabelForNumber(session,result.pair),playerNamesForPair(session,result.pair),result.totalMP.toFixed(1),result.totalTop,`${result.score.toFixed(1)}%`,awards.get(result.pair)?.toFixed(2)||""]));lines.push([]);});
   return lines;
 }
@@ -591,7 +591,7 @@ function travellerResultText(entry) {
 
 function travellersCSV(session) {
   const calculatedHeading=session.scoring === "imps" ? "X-IMPs" : "MPs";
-  const lines=[[sessionDisplayName(session)],["FireAnt travellers"],["Movement",session.movement === "howell" ? "Howell" : "Mitchell"],["Tables",session.tables],["Boards",session.totalBoards],["Scoring",session.scoring === "imps" ? "Cross-IMPs" : "Matchpoints"],[],["Board","Round","Table","NS Pair","NS Players","EW Pair","EW Players","Contract","Lead","Result","Status","NS Score",`NS ${calculatedHeading}`,`EW ${calculatedHeading}`]];
+  const lines=[[sessionDisplayName(session)],["BridgeAnt travellers"],["Movement",session.movement === "howell" ? "Howell" : "Mitchell"],["Tables",session.tables],["Boards",session.totalBoards],["Scoring",session.scoring === "imps" ? "Cross-IMPs" : "Matchpoints"],[],["Board","Round","Table","NS Pair","NS Players","EW Pair","EW Players","Contract","Lead","Result","Status","NS Score",`NS ${calculatedHeading}`,`EW ${calculatedHeading}`]];
   for(let board=1;board<=session.totalBoards;board+=1) {
     const calculated=boardCalculatedScores(session,board);
     travellerRecords(session,board).forEach((record)=>{
@@ -745,7 +745,7 @@ function renderLibrary() {
   summary.textContent=sessions.length ? `${sessions.length} saved session${sessions.length===1?"":"s"} · data stays in this browser unless you download a backup` : "No saved sessions in this browser";
   if(!sessions.length) {
     const empty=document.createElement("div"); empty.className="library-empty";
-    empty.innerHTML="<h2>Your session library is empty</h2><p>Create a session or restore a FireAnt backup to begin.</p>";
+    empty.innerHTML="<h2>Your session library is empty</h2><p>Create a session or restore a BridgeAnt backup to begin.</p>";
     const button=document.createElement("button"); button.type="button"; button.className="primary-button"; button.textContent="New Session";
     button.addEventListener("click",startNewSession); empty.append(button); container.append(empty); return;
   }
@@ -828,9 +828,9 @@ document.querySelector("#export-travellers").addEventListener("click",()=>{const
 document.querySelector("#export-results").addEventListener("click",()=>{const session=readSession();if(!session||!sessionIsComplete(session))return;downloadCSV(`${safeFilename(sessionDisplayName(session))}_Final_Results.csv`,finalResultsCSV(session));});
 
 document.querySelector("#download-backup").addEventListener("click",()=>{
-  const backup={format:"FireAnt Web Backup",version:1,exportedAt:new Date().toISOString(),sessions:readLibrary(),members:readMembers()};
+  const backup={format:"BridgeAnt Backup",version:1,exportedAt:new Date().toISOString(),sessions:readLibrary(),members:readMembers()};
   const blob=new Blob([JSON.stringify(backup,null,2)],{type:"application/json;charset=utf-8"});
-  const link=document.createElement("a"); link.href=URL.createObjectURL(blob); link.download=`FireAnt_Backup_${new Date().toISOString().slice(0,10)}.json`; link.click(); URL.revokeObjectURL(link.href);
+  const link=document.createElement("a"); link.href=URL.createObjectURL(blob); link.download=`BridgeAnt_Backup_${new Date().toISOString().slice(0,10)}.json`; link.click(); URL.revokeObjectURL(link.href);
 });
 document.querySelector("#restore-backup").addEventListener("click",()=>document.querySelector("#backup-file").click());
 document.querySelector("#backup-file").addEventListener("change",async(event)=>{
@@ -838,13 +838,13 @@ document.querySelector("#backup-file").addEventListener("change",async(event)=>{
   const message=document.querySelector("#library-message");
   try {
     const backup=JSON.parse(await file.text());
-    if(backup?.format!=="FireAnt Web Backup"||!Array.isArray(backup.sessions)||!Array.isArray(backup.members)) throw new Error("invalid");
+    if(!["BridgeAnt Backup","FireAnt Web Backup"].includes(backup?.format)||!Array.isArray(backup.sessions)||!Array.isArray(backup.members)) throw new Error("invalid");
     if(!globalThis.confirm(`Restore ${backup.sessions.length} session${backup.sessions.length===1?"":"s"}? This will replace the Library and player list currently stored in this browser.`)) return;
     writeLibrary(backup.sessions); writeMembers(backup.members);
     const latest=[...backup.sessions].sort((a,b)=>String(b.updatedAt||b.savedAt||"").localeCompare(String(a.updatedAt||a.savedAt||"")))[0]||null;
     if(latest)localStorage.setItem(storageKey,JSON.stringify(latest));else localStorage.removeItem(storageKey);
     editingSessionId=latest?.id||null; updateHome(latest); renderLibrary(); message.textContent="Backup restored successfully.";
-  } catch { message.textContent="That file is not a valid FireAnt Web backup."; }
+  } catch { message.textContent="That file is not a valid BridgeAnt backup."; }
   finally { event.target.value=""; }
 });
 
