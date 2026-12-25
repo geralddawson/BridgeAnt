@@ -1097,6 +1097,7 @@ p {
 .results-page {
   grid-column: 1 / -1;
   min-height: 680px;
+  padding: clamp(24px, 2.5vw, 36px);
 }
 
 .results-toolbar {
