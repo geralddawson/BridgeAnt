@@ -1585,7 +1585,30 @@ p {
   }
 
   .table-cards-grid,
-  .individual-cards-grid,
+  .individual-cards-grid {
+    display: block;
+  }
+
+  .table-cards-grid .movement-card,
+  .individual-cards-grid .movement-card {
+    width: 100%;
+    margin: 0 0 8mm;
+    overflow: visible;
+    break-inside: avoid-page;
+    page-break-inside: avoid;
+  }
+
+  .movement-table,
+  .movement-table tbody,
+  .movement-table tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .movement-table thead {
+    display: table-header-group;
+  }
+
   .results-fields {
     gap: 8mm;
   }
