@@ -48,6 +48,7 @@
         <form class="setup-layout" id="session-form">
           <section class="setup-main panel">
             <div class="section-heading"><span class="status-label">Stage 2</span><h1 id="setup-heading">Prepare the session</h1><p>Set the movement and scoring details before assigning players.</p></div>
+            <label class="field session-name-field"><span>Session name</span><input id="session-name" name="sessionName" type="text" maxlength="100" autocomplete="off" placeholder="e.g. Thursday Afternoon Pairs" required></label>
             <fieldset class="form-section">
               <legend>Movement</legend>
               <div class="segmented" role="radiogroup" aria-label="Movement">
@@ -84,7 +85,7 @@
             <p class="form-message" id="form-message" role="alert" aria-live="polite"></p>
           </section>
           <aside class="setup-summary panel">
-            <div><span class="eyebrow">SESSION SUMMARY</span><h2 id="setup-summary-heading">Howell · 2 tables</h2><dl class="summary-list"><div><dt>Rounds</dt><dd id="review-rounds">3</dd></div><div><dt>Boards</dt><dd id="review-boards">3</dd></div><div><dt>Scoring</dt><dd id="review-scoring">Matchpoints</dd></div><div><dt>Pairs</dt><dd id="review-pairs">4</dd></div><div><dt>Phantom</dt><dd id="review-phantom">None</dd></div></dl></div>
+            <div><span class="eyebrow">SESSION SUMMARY</span><h2 id="setup-summary-heading">Howell · 2 tables</h2><dl class="summary-list"><div><dt>Session</dt><dd id="review-session-name">Not named</dd></div><div><dt>Rounds</dt><dd id="review-rounds">3</dd></div><div><dt>Boards</dt><dd id="review-boards">3</dd></div><div><dt>Scoring</dt><dd id="review-scoring">Matchpoints</dd></div><div><dt>Pairs</dt><dd id="review-pairs">4</dd></div><div><dt>Phantom</dt><dd id="review-phantom">None</dd></div></dl></div>
             <div class="summary-actions"><button class="secondary-button" type="button" data-cancel>Cancel</button><button class="primary-button" type="submit">Save and Continue</button></div>
           </aside>
         </form>

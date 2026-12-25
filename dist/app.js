@@ -9,6 +9,7 @@ const phantomInput = document.querySelector("#phantom");
 const skipInput = document.querySelector("#skip");
 const relayInput = document.querySelector("#relay");
 const arrowInput = document.querySelector("#arrow-switch");
+const sessionNameInput = document.querySelector("#session-name");
 const memberList = document.querySelector("#member-list");
 const pairGrid = document.querySelector("#pair-grid");
 let selectedMemberIds = new Set();
@@ -84,6 +85,7 @@ function updateForm() {
   document.querySelector("#review-rounds").textContent = rounds;
   document.querySelector("#review-boards").textContent = totalBoards;
   document.querySelector("#review-scoring").textContent = currentScoring() === "imps" ? "IMPs" : "Matchpoints";
+  document.querySelector("#review-session-name").textContent = sessionNameInput.value.trim() || "Not named";
   document.querySelector("#review-pairs").textContent = movement === "howell" ? tables * 2 : `${tables} NS + ${tables} EW`;
   const phantomNumber = tables * 2;
   document.querySelector("#review-phantom").textContent = phantomInput.checked ? `Pair #${phantomNumber}` : "None";
@@ -94,6 +96,8 @@ function updateForm() {
 function readSession() { try { return JSON.parse(localStorage.getItem(storageKey)); } catch { return null; } }
 function readMembers() { try { return JSON.parse(localStorage.getItem(membersKey)) || []; } catch { return []; } }
 function writeMembers(members) { localStorage.setItem(membersKey, JSON.stringify(members)); }
+function sessionDisplayName(session) { return session?.name?.trim() || "Untitled Session"; }
+function safeFilename(value) { return value.trim().replace(/[^a-z0-9]+/gi,"_").replace(/^_+|_+$/g,"") || "FireAnt_Session"; }
 
 function pairKeysFor(session) {
   if (!session) return [];
@@ -520,7 +524,8 @@ function renderResults() {
   document.querySelectorAll("[data-masterpoint-colour]").forEach((button)=>button.classList.toggle("is-selected",button.dataset.masterpointColour===colour));
   const message=!session ? "Prepare a session before calculating results." : !session.assignmentsConfirmedAt ? "Complete and save the player assignments first." : !sessionIsComplete(session) ? "Complete every traveller entry before calculating the final standings." : null;
   notice.classList.toggle("is-hidden",!message); notice.textContent=message||""; exportButton.disabled=Boolean(message); travellerExportButton.disabled=!session||!session.assignmentsConfirmedAt;
-  if(!session) { document.querySelector("#results-description").textContent="Complete the travellers to calculate the final standings."; return; }
+  if(!session) { document.querySelector("#results-heading").textContent="Session results"; document.querySelector("#results-description").textContent="Complete the travellers to calculate the final standings."; return; }
+  document.querySelector("#results-heading").textContent=`${sessionDisplayName(session)} · Results`;
   document.querySelector("#results-description").textContent=`${session.movement === "howell" ? "Howell" : "Mitchell"} · ${session.tables} tables · ${session.totalBoards} boards · ${session.scoring === "imps" ? "Cross-IMPs" : "Matchpoints"}`;
   if(message) return;
   const fields=sessionStandings(session).map(rankedField); const awards=masterpointAwards(session,fields); const colourName=colour === "red" ? "Red" : "Green";
@@ -537,7 +542,7 @@ function renderResults() {
 }
 
 function finalResultsCSV(session) {
-  const fields=sessionStandings(session).map(rankedField); const awards=masterpointAwards(session,fields); const colour=(session.masterpointColour||"green") === "red" ? "Red" : "Green"; const lines=[["FireAnt final results"],["Movement",session.movement === "howell" ? "Howell" : "Mitchell"],["Tables",session.tables],["Boards",session.totalBoards],["Scoring",session.scoring === "imps" ? "Cross-IMPs" : "Matchpoints"],["Masterpoints",colour],[]];
+  const fields=sessionStandings(session).map(rankedField); const awards=masterpointAwards(session,fields); const colour=(session.masterpointColour||"green") === "red" ? "Red" : "Green"; const lines=[[sessionDisplayName(session)],["FireAnt final results"],["Movement",session.movement === "howell" ? "Howell" : "Mitchell"],["Tables",session.tables],["Boards",session.totalBoards],["Scoring",session.scoring === "imps" ? "Cross-IMPs" : "Matchpoints"],["Masterpoints",colour],[]];
   fields.forEach((field,index)=>{if(fields.length>1)lines.push([resultFieldTitle(session,index)]);lines.push(session.scoring === "imps" ? ["Rank","Pair","Players","IMPs",colour] : ["Rank","Pair","Players","Matchpoints","Top","Percentage",colour]);field.forEach((result)=>lines.push(session.scoring === "imps" ? [result.rank,pairLabelForNumber(session,result.pair),playerNamesForPair(session,result.pair),result.totalIMPs.toFixed(1),awards.get(result.pair)?.toFixed(2)||""] : [result.rank,pairLabelForNumber(session,result.pair),playerNamesForPair(session,result.pair),result.totalMP.toFixed(1),result.totalTop,`${result.score.toFixed(1)}%`,awards.get(result.pair)?.toFixed(2)||""]));lines.push([]);});
   return lines;
 }
@@ -563,7 +568,7 @@ function travellerResultText(entry) {
 
 function travellersCSV(session) {
   const calculatedHeading=session.scoring === "imps" ? "X-IMPs" : "MPs";
-  const lines=[["FireAnt travellers"],["Movement",session.movement === "howell" ? "Howell" : "Mitchell"],["Tables",session.tables],["Boards",session.totalBoards],["Scoring",session.scoring === "imps" ? "Cross-IMPs" : "Matchpoints"],[],["Board","Round","Table","NS Pair","NS Players","EW Pair","EW Players","Contract","Lead","Result","Status","NS Score",`NS ${calculatedHeading}`,`EW ${calculatedHeading}`]];
+  const lines=[[sessionDisplayName(session)],["FireAnt travellers"],["Movement",session.movement === "howell" ? "Howell" : "Mitchell"],["Tables",session.tables],["Boards",session.totalBoards],["Scoring",session.scoring === "imps" ? "Cross-IMPs" : "Matchpoints"],[],["Board","Round","Table","NS Pair","NS Players","EW Pair","EW Players","Contract","Lead","Result","Status","NS Score",`NS ${calculatedHeading}`,`EW ${calculatedHeading}`]];
   for(let board=1;board<=session.totalBoards;board+=1) {
     const calculated=boardCalculatedScores(session,board);
     travellerRecords(session,board).forEach((record)=>{
@@ -646,13 +651,14 @@ function updateHome(session = readSession()) {
   const assigned = Object.values(session.assignments || {}).filter((ids) => ids.length === 2).length;
   const required = pairKeysFor(session).length;
   document.querySelector("#session-status").textContent = `${movement} · ${session.tables} tables · ${session.totalBoards} boards`;
-  document.querySelector("#summary-title").textContent = `${movement} · ${session.tables} tables`;
-  document.querySelector("#summary-copy").textContent = `${session.rounds} rounds, ${session.boardsPerRound} boards per round, scored by ${scoring}${session.phantom ? `, with phantom pair #${session.tables * 2}` : ""}. ${assigned} of ${required} partnerships assigned.`;
+  document.querySelector("#summary-title").textContent = sessionDisplayName(session);
+  document.querySelector("#summary-copy").textContent = `${movement} · ${session.tables} tables · ${session.rounds} rounds, ${session.boardsPerRound} boards per round, scored by ${scoring}${session.phantom ? `, with phantom pair #${session.tables * 2}` : ""}. ${assigned} of ${required} partnerships assigned.`;
   document.querySelector(".stage-chip").textContent = "Edit Session";
 }
 
 function loadSessionIntoForm(session) {
-  if (!session) { rebuildTableOptions(); return; }
+  if (!session) { sessionNameInput.value=""; rebuildTableOptions(); return; }
+  sessionNameInput.value = session.name || "";
   form.elements.movement.value = session.movement;
   rebuildTableOptions(); tablesSelect.value = String(session.tables); updateForm();
   boardsSelect.value = String(session.boardsPerRound); form.elements.scoring.value = session.scoring;
@@ -671,14 +677,16 @@ form.addEventListener("change", (event) => {
   else if (event.target === relayInput && relayInput.checked) { skipInput.checked = false; updateForm(); }
   else updateForm();
 });
+sessionNameInput.addEventListener("input",()=>{document.querySelector("#review-session-name").textContent=sessionNameInput.value.trim()||"Not named";});
 form.addEventListener("submit", (event) => {
   event.preventDefault();
-  const movement = currentMovement(); const tables = Number(tablesSelect.value); const rounds = roundsFor(movement, tables); const arrowSwitch = arrowInput.value ? Number(arrowInput.value) : null;
+  const name=sessionNameInput.value.trim(); const movement = currentMovement(); const tables = Number(tablesSelect.value); const rounds = roundsFor(movement, tables); const arrowSwitch = arrowInput.value ? Number(arrowInput.value) : null;
+  if(!name) { document.querySelector("#form-message").textContent="Enter a name for this session before continuing."; sessionNameInput.focus(); return; }
   if (movement === "mitchell" && tables % 2 === 0 && !skipInput.checked && !relayInput.checked) { document.querySelector("#form-message").textContent = "For an even-table Mitchell, choose either Skip or Relay before continuing."; return; }
   if (arrowSwitch && (arrowSwitch < 1 || arrowSwitch > rounds)) { document.querySelector("#form-message").textContent = `Arrow switch must be between rounds 1 and ${rounds}.`; return; }
   const previous = readSession(); const boardsPerRound=Number(boardsSelect.value);
   const sameShape = previous && previous.movement === movement && previous.tables === tables && previous.boardsPerRound === boardsPerRound && previous.phantom === phantomInput.checked && Boolean(previous.skip) === skipInput.checked && Boolean(previous.relay) === relayInput.checked && (previous.arrowSwitch||null) === arrowSwitch;
-  const session = { movement, tables, rounds, boardsPerRound, totalBoards: rounds * boardsPerRound, scoring: currentScoring(), masterpointColour:previous?.masterpointColour||"green", phantom: phantomInput.checked, skip: skipInput.checked, relay: relayInput.checked, arrowSwitch, assignments: sameShape ? (previous.assignments || {}) : {}, results: sameShape ? (previous.results || {}) : {}, assignmentsConfirmedAt:sameShape ? previous.assignmentsConfirmedAt : null, savedAt: new Date().toISOString() };
+  const session = { name, movement, tables, rounds, boardsPerRound, totalBoards: rounds * boardsPerRound, scoring: currentScoring(), masterpointColour:previous?.masterpointColour||"green", phantom: phantomInput.checked, skip: skipInput.checked, relay: relayInput.checked, arrowSwitch, assignments: sameShape ? (previous.assignments || {}) : {}, results: sameShape ? (previous.results || {}) : {}, assignmentsConfirmedAt:sameShape ? previous.assignmentsConfirmedAt : null, savedAt: new Date().toISOString() };
   localStorage.setItem(storageKey, JSON.stringify(session)); updateHome(session); showView("assign");
 });
 
@@ -712,8 +720,8 @@ document.querySelector("#complete-entry").addEventListener("click", () => {
   const notice=document.querySelector("#scoring-notice"); notice.classList.remove("is-hidden"); notice.textContent=`Incomplete boards: ${incomplete.join(", ")}.`;
 });
 document.querySelectorAll("[data-masterpoint-colour]").forEach((button)=>button.addEventListener("click",()=>{const session=readSession();if(!session)return;session.masterpointColour=button.dataset.masterpointColour;localStorage.setItem(storageKey,JSON.stringify(session));renderResults();}));
-document.querySelector("#export-travellers").addEventListener("click",()=>{const session=readSession();if(!session||!session.assignmentsConfirmedAt)return;downloadCSV("FireAnt_Travellers.csv",travellersCSV(session));});
-document.querySelector("#export-results").addEventListener("click",()=>{const session=readSession();if(!session||!sessionIsComplete(session))return;downloadCSV("FireAnt_Final_Results.csv",finalResultsCSV(session));});
+document.querySelector("#export-travellers").addEventListener("click",()=>{const session=readSession();if(!session||!session.assignmentsConfirmedAt)return;downloadCSV(`${safeFilename(sessionDisplayName(session))}_Travellers.csv`,travellersCSV(session));});
+document.querySelector("#export-results").addEventListener("click",()=>{const session=readSession();if(!session||!sessionIsComplete(session))return;downloadCSV(`${safeFilename(sessionDisplayName(session))}_Final_Results.csv`,finalResultsCSV(session));});
 
 loadSessionIntoForm(readSession());
 updateHome();

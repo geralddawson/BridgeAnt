@@ -317,6 +317,11 @@ p {
   border: 0;
 }
 
+.session-name-field {
+  max-width: 680px;
+  margin-top: 24px;
+}
+
 .form-section legend {
   width: 100%;
   margin-bottom: 12px;
