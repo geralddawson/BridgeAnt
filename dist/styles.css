@@ -139,7 +139,8 @@ button:hover {
 }
 
 button:focus-visible,
-a:focus-visible {
+a:focus-visible,
+input:focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 3px;
 }
@@ -1243,6 +1244,119 @@ p {
   background: rgba(255, 255, 255, 0.3);
 }
 
+.library-page {
+  grid-column: 1 / -1;
+  min-height: 680px;
+  padding: clamp(24px, 2.5vw, 36px);
+}
+
+.library-toolbar {
+  padding-bottom: 24px;
+  border-bottom: 1px solid rgba(21, 37, 31, 0.14);
+}
+
+.library-actions,
+.session-card-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.library-message {
+  min-height: 24px;
+  margin: 14px 0 4px;
+}
+
+.library-summary {
+  margin: 14px 0;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.session-library {
+  display: grid;
+  gap: 12px;
+}
+
+.session-card {
+  padding: 20px;
+  border: 1px solid rgba(21, 37, 31, 0.1);
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.session-card.is-current {
+  border-color: rgba(39, 93, 73, 0.5);
+  box-shadow: inset 5px 0 0 var(--accent);
+}
+
+.session-card-main {
+  min-width: 0;
+}
+
+.session-card-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.session-card h2,
+.session-card p {
+  margin: 0;
+}
+
+.session-meta {
+  margin-top: 7px !important;
+  font-weight: 700;
+}
+
+.session-saved {
+  margin-top: 5px !important;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.session-state {
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  background: rgba(255,255,255,0.52);
+}
+
+.session-state.is-complete { color: #145d35; background: #cce7d6; }
+.session-state.is-scoring { color: #174f73; background: #c9e1f0; }
+.session-state.is-preparing { color: #735310; background: #eadca8; }
+
+.library-empty {
+  padding: 70px 24px;
+  border: 1px dashed rgba(21,37,31,0.25);
+  border-radius: 14px;
+  text-align: center;
+  background: rgba(255,255,255,0.2);
+}
+
+.library-empty h2 { margin: 0; }
+.library-empty p { margin: 8px 0 20px; color: var(--muted); }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 @keyframes board-spinner {
   to { transform: rotate(360deg); }
 }
@@ -1338,6 +1452,11 @@ p {
 
   .cards-toolbar {
     align-items: stretch;
+    flex-direction: column;
+  }
+
+  .session-card {
+    align-items: flex-start;
     flex-direction: column;
   }
 

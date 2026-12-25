@@ -22,6 +22,7 @@
         <button class="nav-button" type="button" data-view="icards">iCards</button>
         <button class="nav-button" type="button" data-view="scoring">Scoring</button>
         <button class="nav-button" type="button" data-view="results">Results</button>
+        <button class="nav-button" type="button" data-view="library">Library</button>
         <button class="new-session-button" type="button" data-new-session>New Session</button>
       </nav>
     </header>
@@ -40,7 +41,7 @@
         </section>
         <aside class="stage-panel panel">
           <div><span class="eyebrow">CURRENT SESSION</span><h2 id="summary-title">Not yet prepared</h2><p id="summary-copy">Choose New Session to set up a duplicate session in this browser.</p></div>
-          <button class="stage-chip" type="button" data-new-session>Prepare Session</button>
+          <button class="stage-chip" type="button" data-edit-session>Prepare Session</button>
         </aside>
       </section>
 
@@ -188,6 +189,23 @@
           <div class="movement-notice is-hidden" id="results-notice"></div>
           <div class="results-summary" id="results-summary"></div>
           <div class="results-fields" id="results-fields"></div>
+        </section>
+      </section>
+
+      <section class="view" data-view-panel="library" aria-labelledby="library-heading">
+        <section class="library-page panel">
+          <div class="cards-toolbar library-toolbar">
+            <div><span class="status-label">Stage 7 · Session Library</span><h1 id="library-heading">Saved sessions</h1><p>Reopen, continue, duplicate or remove sessions saved in this browser.</p></div>
+            <div class="library-actions">
+              <button class="secondary-button" id="restore-backup" type="button">Restore Backup</button>
+              <button class="secondary-button" id="download-backup" type="button">Download Backup</button>
+              <button class="primary-button" type="button" data-new-session>New Session</button>
+              <input class="visually-hidden" id="backup-file" type="file" accept="application/json,.json">
+            </div>
+          </div>
+          <p class="form-message library-message" id="library-message" role="status" aria-live="polite"></p>
+          <div class="library-summary" id="library-summary"></div>
+          <div class="session-library" id="session-library"></div>
         </section>
       </section>
 

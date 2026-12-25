@@ -1,5 +1,6 @@
 const storageKey = "fireant-web-session-v1";
 const membersKey = "fireant-web-members-v1";
+const libraryKey = "fireant-web-library-v1";
 const navButtons = [...document.querySelectorAll(".nav-button")];
 const panels = [...document.querySelectorAll("[data-view-panel]")];
 const form = document.querySelector("#session-form");
@@ -17,13 +18,14 @@ let activeBoard = 1;
 let activeEntryKey = null;
 let boardAdvanceTimer = null;
 let pendingBoardAdvance = null;
+let editingSessionId = null;
 
 function currentMovement() { return form.elements.movement.value; }
 function currentScoring() { return form.elements.scoring.value; }
 function roundsFor(movement, tables) { return movement === "howell" ? tables * 2 - 1 : tables; }
 
 function showView(name) {
-  const panelName = ["home", "setup", "assign", "tcards", "icards", "scoring", "results"].includes(name) ? name : "placeholder";
+  const panelName = ["home", "setup", "assign", "tcards", "icards", "scoring", "results", "library"].includes(name) ? name : "placeholder";
   panels.forEach((panel) => panel.classList.toggle("is-visible", panel.dataset.viewPanel === panelName));
   navButtons.forEach((button) => button.classList.toggle("is-active", button.dataset.view === name));
   if (panelName === "placeholder") {
@@ -37,6 +39,7 @@ function showView(name) {
   if (panelName === "icards") renderICards();
   if (panelName === "scoring") renderScoring();
   if (panelName === "results") renderResults();
+  if (panelName === "library") renderLibrary();
   if (panelName !== "scoring") cancelPendingBoardAdvance();
 }
 
@@ -96,6 +99,26 @@ function updateForm() {
 function readSession() { try { return JSON.parse(localStorage.getItem(storageKey)); } catch { return null; } }
 function readMembers() { try { return JSON.parse(localStorage.getItem(membersKey)) || []; } catch { return []; } }
 function writeMembers(members) { localStorage.setItem(membersKey, JSON.stringify(members)); }
+function makeId() { return globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`; }
+function readLibrary() { try { const value=JSON.parse(localStorage.getItem(libraryKey)); return Array.isArray(value) ? value : []; } catch { return []; } }
+function writeLibrary(sessions) { localStorage.setItem(libraryKey, JSON.stringify(sessions)); }
+function saveSession(session) {
+  const now=new Date().toISOString();
+  session.id=session.id||makeId();
+  session.createdAt=session.createdAt||session.savedAt||now;
+  session.updatedAt=now;
+  session.savedAt=now;
+  localStorage.setItem(storageKey,JSON.stringify(session));
+  const sessions=readLibrary(); const index=sessions.findIndex((item)=>item.id===session.id);
+  if(index>=0) sessions[index]=session; else sessions.push(session);
+  writeLibrary(sessions);
+  return session;
+}
+function migrateLegacySession() {
+  const current=readSession();
+  if(!current) return;
+  if(!current.id || !readLibrary().some((item)=>item.id===current.id)) saveSession(current);
+}
 function sessionDisplayName(session) { return session?.name?.trim() || "Untitled Session"; }
 function safeFilename(value) { return value.trim().replace(/[^a-z0-9]+/gi,"_").replace(/^_+|_+$/g,"") || "FireAnt_Session"; }
 
@@ -422,7 +445,7 @@ function masterpointAwards(session, fields) {
 }
 
 function saveTravellerEntry(session, board, key, entry) {
-  session.results = session.results || {}; session.results[board] = session.results[board] || {}; session.results[board][key] = entry; localStorage.setItem(storageKey, JSON.stringify(session));
+  session.results = session.results || {}; session.results[board] = session.results[board] || {}; session.results[board][key] = entry; saveSession(session);
 }
 
 function entryContractLabel(entry) {
@@ -632,9 +655,9 @@ function renderAssignmentView() {
     card.append(title, detail);
     card.addEventListener("click", () => {
       const latest = readSession();
-      if (ids.length === 2) { delete latest.assignments[key]; localStorage.setItem(storageKey, JSON.stringify(latest)); selectedMemberIds.clear(); renderAssignmentView(); return; }
+      if (ids.length === 2) { delete latest.assignments[key]; saveSession(latest); selectedMemberIds.clear(); renderAssignmentView(); return; }
       if (selectedMemberIds.size !== 2) { document.querySelector("#assignment-message").textContent = "Select exactly two available players before choosing a pair number."; return; }
-      latest.assignments = latest.assignments || {}; latest.assignments[key] = [...selectedMemberIds]; localStorage.setItem(storageKey, JSON.stringify(latest)); selectedMemberIds.clear(); renderAssignmentView();
+      latest.assignments = latest.assignments || {}; latest.assignments[key] = [...selectedMemberIds]; saveSession(latest); selectedMemberIds.clear(); renderAssignmentView();
     });
     pairGrid.append(card);
   }
@@ -645,7 +668,13 @@ function renderAssignmentView() {
 }
 
 function updateHome(session = readSession()) {
-  if (!session) return;
+  if (!session) {
+    document.querySelector("#session-status").textContent = "No browser session prepared";
+    document.querySelector("#summary-title").textContent = "Not yet prepared";
+    document.querySelector("#summary-copy").textContent = "Choose New Session to set up a duplicate session in this browser.";
+    document.querySelector(".stage-chip").textContent = "Prepare Session";
+    return;
+  }
   const movement = session.movement === "howell" ? "Howell" : "Mitchell";
   const scoring = session.scoring === "imps" ? "IMPs" : "Matchpoints";
   const assigned = Object.values(session.assignments || {}).filter((ids) => ids.length === 2).length;
@@ -657,7 +686,7 @@ function updateHome(session = readSession()) {
 }
 
 function loadSessionIntoForm(session) {
-  if (!session) { sessionNameInput.value=""; rebuildTableOptions(); return; }
+  if (!session) { form.reset(); sessionNameInput.value=""; rebuildTableOptions(); return; }
   sessionNameInput.value = session.name || "";
   form.elements.movement.value = session.movement;
   rebuildTableOptions(); tablesSelect.value = String(session.tables); updateForm();
@@ -666,8 +695,83 @@ function loadSessionIntoForm(session) {
   updateForm();
 }
 
+function sessionProgress(session) {
+  const required=pairKeysFor(session).length;
+  const assigned=Object.values(session.assignments||{}).filter((ids)=>ids.length===2).length;
+  if(sessionIsComplete(session)) return { label:"Complete", className:"is-complete" };
+  if(assigned===required && required) return { label:"Scoring", className:"is-scoring" };
+  if(assigned) return { label:`${assigned} of ${required} pairs`, className:"is-preparing" };
+  return { label:"Preparing", className:"is-preparing" };
+}
+
+function formatSavedDate(value) {
+  if(!value) return "Date unavailable";
+  const date=new Date(value); if(Number.isNaN(date.getTime())) return "Date unavailable";
+  return new Intl.DateTimeFormat(undefined,{dateStyle:"medium",timeStyle:"short"}).format(date);
+}
+
+function openLibrarySession(id) {
+  const session=readLibrary().find((item)=>item.id===id); if(!session) return;
+  localStorage.setItem(storageKey,JSON.stringify(session));
+  editingSessionId=session.id; activeBoard=1; activeEntryKey=null;
+  loadSessionIntoForm(session); updateHome(session); showView("home");
+}
+
+function duplicateLibrarySession(id) {
+  const source=readLibrary().find((item)=>item.id===id); if(!source) return;
+  const copy=structuredClone(source); copy.id=makeId(); copy.name=`${sessionDisplayName(source)} Copy`;
+  copy.createdAt=new Date().toISOString(); delete copy.updatedAt; saveSession(copy);
+  editingSessionId=copy.id; renderLibrary();
+  document.querySelector("#library-message").textContent=`${copy.name} was created and is now the current session.`;
+}
+
+function deleteLibrarySession(id) {
+  const sessions=readLibrary(); const target=sessions.find((item)=>item.id===id); if(!target) return;
+  if(!globalThis.confirm(`Delete “${sessionDisplayName(target)}” from this browser? This cannot be undone unless it is in a backup.`)) return;
+  const remaining=sessions.filter((item)=>item.id!==id); writeLibrary(remaining);
+  if(readSession()?.id===id) {
+    const next=[...remaining].sort((a,b)=>String(b.updatedAt||b.savedAt||"").localeCompare(String(a.updatedAt||a.savedAt||"")))[0]||null;
+    if(next) localStorage.setItem(storageKey,JSON.stringify(next)); else localStorage.removeItem(storageKey);
+    editingSessionId=next?.id||null; updateHome(next);
+  }
+  renderLibrary();
+  document.querySelector("#library-message").textContent=`${sessionDisplayName(target)} was deleted.`;
+}
+
+function renderLibrary() {
+  const container=document.querySelector("#session-library"); const summary=document.querySelector("#library-summary");
+  const sessions=[...readLibrary()].sort((a,b)=>String(b.updatedAt||b.savedAt||"").localeCompare(String(a.updatedAt||a.savedAt||"")));
+  const currentId=readSession()?.id; container.replaceChildren();
+  summary.textContent=sessions.length ? `${sessions.length} saved session${sessions.length===1?"":"s"} · data stays in this browser unless you download a backup` : "No saved sessions in this browser";
+  if(!sessions.length) {
+    const empty=document.createElement("div"); empty.className="library-empty";
+    empty.innerHTML="<h2>Your session library is empty</h2><p>Create a session or restore a FireAnt backup to begin.</p>";
+    const button=document.createElement("button"); button.type="button"; button.className="primary-button"; button.textContent="New Session";
+    button.addEventListener("click",startNewSession); empty.append(button); container.append(empty); return;
+  }
+  sessions.forEach((session)=>{
+    const progress=sessionProgress(session); const card=document.createElement("article"); card.className=`session-card${session.id===currentId?" is-current":""}`;
+    const details=document.createElement("div"); details.className="session-card-main";
+    const heading=document.createElement("div"); heading.className="session-card-heading";
+    const title=document.createElement("h2"); title.textContent=sessionDisplayName(session);
+    const badge=document.createElement("span"); badge.className=`session-state ${progress.className}`; badge.textContent=progress.label; heading.append(title,badge);
+    const movement=session.movement==="howell"?"Howell":"Mitchell"; const scoring=session.scoring==="imps"?"IMPs":"Matchpoints";
+    const meta=document.createElement("p"); meta.className="session-meta"; meta.textContent=`${movement} · ${session.tables} tables · ${session.totalBoards} boards · ${scoring}`;
+    const saved=document.createElement("p"); saved.className="session-saved"; saved.textContent=`Last saved ${formatSavedDate(session.updatedAt||session.savedAt)}${session.id===currentId?" · Current session":""}`;
+    details.append(heading,meta,saved);
+    const actions=document.createElement("div"); actions.className="session-card-actions";
+    [["Open","open"],["Duplicate","duplicate"],["Delete","delete"]].forEach(([label,action])=>{const button=document.createElement("button");button.type="button";button.className=action==="open"?"primary-button":"secondary-button";button.textContent=label;button.addEventListener("click",()=>action==="open"?openLibrarySession(session.id):action==="duplicate"?duplicateLibrarySession(session.id):deleteLibrarySession(session.id));actions.append(button);});
+    card.append(details,actions); container.append(card);
+  });
+}
+
+function startNewSession() {
+  editingSessionId=null; loadSessionIntoForm(null); showView("setup"); sessionNameInput.focus();
+}
+
 navButtons.forEach((button) => button.addEventListener("click", () => showView(button.dataset.view)));
-document.querySelectorAll("[data-new-session]").forEach((button) => button.addEventListener("click", () => { loadSessionIntoForm(readSession()); showView("setup"); }));
+document.querySelectorAll("[data-new-session]").forEach((button) => button.addEventListener("click", startNewSession));
+document.querySelectorAll("[data-edit-session]").forEach((button) => button.addEventListener("click", () => { const session=readSession(); editingSessionId=session?.id||null; loadSessionIntoForm(session); showView("setup"); }));
 document.querySelectorAll("[data-cancel]").forEach((button) => button.addEventListener("click", () => showView("home")));
 document.querySelectorAll("[data-view-link]").forEach((link) => link.addEventListener("click", (event) => { event.preventDefault(); showView(link.dataset.viewLink); }));
 form.addEventListener("change", (event) => {
@@ -684,10 +788,10 @@ form.addEventListener("submit", (event) => {
   if(!name) { document.querySelector("#form-message").textContent="Enter a name for this session before continuing."; sessionNameInput.focus(); return; }
   if (movement === "mitchell" && tables % 2 === 0 && !skipInput.checked && !relayInput.checked) { document.querySelector("#form-message").textContent = "For an even-table Mitchell, choose either Skip or Relay before continuing."; return; }
   if (arrowSwitch && (arrowSwitch < 1 || arrowSwitch > rounds)) { document.querySelector("#form-message").textContent = `Arrow switch must be between rounds 1 and ${rounds}.`; return; }
-  const previous = readSession(); const boardsPerRound=Number(boardsSelect.value);
+  const previous = editingSessionId ? readLibrary().find((item)=>item.id===editingSessionId) || readSession() : null; const boardsPerRound=Number(boardsSelect.value);
   const sameShape = previous && previous.movement === movement && previous.tables === tables && previous.boardsPerRound === boardsPerRound && previous.phantom === phantomInput.checked && Boolean(previous.skip) === skipInput.checked && Boolean(previous.relay) === relayInput.checked && (previous.arrowSwitch||null) === arrowSwitch;
-  const session = { name, movement, tables, rounds, boardsPerRound, totalBoards: rounds * boardsPerRound, scoring: currentScoring(), masterpointColour:previous?.masterpointColour||"green", phantom: phantomInput.checked, skip: skipInput.checked, relay: relayInput.checked, arrowSwitch, assignments: sameShape ? (previous.assignments || {}) : {}, results: sameShape ? (previous.results || {}) : {}, assignmentsConfirmedAt:sameShape ? previous.assignmentsConfirmedAt : null, savedAt: new Date().toISOString() };
-  localStorage.setItem(storageKey, JSON.stringify(session)); updateHome(session); showView("assign");
+  const session = { id:previous?.id||makeId(), createdAt:previous?.createdAt||new Date().toISOString(), name, movement, tables, rounds, boardsPerRound, totalBoards: rounds * boardsPerRound, scoring: currentScoring(), masterpointColour:previous?.masterpointColour||"green", phantom: phantomInput.checked, skip: skipInput.checked, relay: relayInput.checked, arrowSwitch, assignments: sameShape ? (previous.assignments || {}) : {}, results: sameShape ? (previous.results || {}) : {}, assignmentsConfirmedAt:sameShape ? previous.assignmentsConfirmedAt : null };
+  saveSession(session); editingSessionId=session.id; updateHome(session); showView("assign");
 });
 
 document.querySelector("#member-form").addEventListener("submit", (event) => {
@@ -698,7 +802,7 @@ document.querySelector("#member-form").addEventListener("submit", (event) => {
   members.push({ id: globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`, name }); writeMembers(members); input.value = ""; document.querySelector("#member-message").textContent = ""; renderAssignmentView(); input.focus();
 });
 document.querySelector("#clear-selections").addEventListener("click", () => { selectedMemberIds.clear(); renderAssignmentView(); });
-document.querySelector("#save-assignments").addEventListener("click", () => { const session = readSession(); if (!session) return; session.assignmentsConfirmedAt = new Date().toISOString(); localStorage.setItem(storageKey, JSON.stringify(session)); updateHome(session); showView("home"); });
+document.querySelector("#save-assignments").addEventListener("click", () => { const session = readSession(); if (!session) return; session.assignmentsConfirmedAt = new Date().toISOString(); saveSession(session); updateHome(session); showView("home"); });
 document.querySelector("#export-tcards").addEventListener("click", () => {
   const session = readSession(); if (!session || session.movement !== "howell") return;
   const lines = [[`tCards — Howell — ${session.tables} tables`]];
@@ -719,9 +823,32 @@ document.querySelector("#complete-entry").addEventListener("click", () => {
   if (!incomplete.length) { showView("results"); return; }
   const notice=document.querySelector("#scoring-notice"); notice.classList.remove("is-hidden"); notice.textContent=`Incomplete boards: ${incomplete.join(", ")}.`;
 });
-document.querySelectorAll("[data-masterpoint-colour]").forEach((button)=>button.addEventListener("click",()=>{const session=readSession();if(!session)return;session.masterpointColour=button.dataset.masterpointColour;localStorage.setItem(storageKey,JSON.stringify(session));renderResults();}));
+document.querySelectorAll("[data-masterpoint-colour]").forEach((button)=>button.addEventListener("click",()=>{const session=readSession();if(!session)return;session.masterpointColour=button.dataset.masterpointColour;saveSession(session);renderResults();}));
 document.querySelector("#export-travellers").addEventListener("click",()=>{const session=readSession();if(!session||!session.assignmentsConfirmedAt)return;downloadCSV(`${safeFilename(sessionDisplayName(session))}_Travellers.csv`,travellersCSV(session));});
 document.querySelector("#export-results").addEventListener("click",()=>{const session=readSession();if(!session||!sessionIsComplete(session))return;downloadCSV(`${safeFilename(sessionDisplayName(session))}_Final_Results.csv`,finalResultsCSV(session));});
 
+document.querySelector("#download-backup").addEventListener("click",()=>{
+  const backup={format:"FireAnt Web Backup",version:1,exportedAt:new Date().toISOString(),sessions:readLibrary(),members:readMembers()};
+  const blob=new Blob([JSON.stringify(backup,null,2)],{type:"application/json;charset=utf-8"});
+  const link=document.createElement("a"); link.href=URL.createObjectURL(blob); link.download=`FireAnt_Backup_${new Date().toISOString().slice(0,10)}.json`; link.click(); URL.revokeObjectURL(link.href);
+});
+document.querySelector("#restore-backup").addEventListener("click",()=>document.querySelector("#backup-file").click());
+document.querySelector("#backup-file").addEventListener("change",async(event)=>{
+  const file=event.target.files?.[0]; if(!file)return;
+  const message=document.querySelector("#library-message");
+  try {
+    const backup=JSON.parse(await file.text());
+    if(backup?.format!=="FireAnt Web Backup"||!Array.isArray(backup.sessions)||!Array.isArray(backup.members)) throw new Error("invalid");
+    if(!globalThis.confirm(`Restore ${backup.sessions.length} session${backup.sessions.length===1?"":"s"}? This will replace the Library and player list currently stored in this browser.`)) return;
+    writeLibrary(backup.sessions); writeMembers(backup.members);
+    const latest=[...backup.sessions].sort((a,b)=>String(b.updatedAt||b.savedAt||"").localeCompare(String(a.updatedAt||a.savedAt||"")))[0]||null;
+    if(latest)localStorage.setItem(storageKey,JSON.stringify(latest));else localStorage.removeItem(storageKey);
+    editingSessionId=latest?.id||null; updateHome(latest); renderLibrary(); message.textContent="Backup restored successfully.";
+  } catch { message.textContent="That file is not a valid FireAnt Web backup."; }
+  finally { event.target.value=""; }
+});
+
+migrateLegacySession();
+editingSessionId=readSession()?.id||null;
 loadSessionIntoForm(readSession());
 updateHome();
