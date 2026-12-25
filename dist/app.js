@@ -603,8 +603,13 @@ function travellersCSV(session) {
   return lines;
 }
 
-function csvCell(value) { const text = String(value); return /[",\n]/.test(text) ? `"${text.replaceAll('"','""')}"` : text; }
-function downloadCSV(filename, lines) { const blob = new Blob([lines.map((row) => row.map(csvCell).join(",")).join("\n") + "\n"], { type:"text/csv;charset=utf-8" }); const link = document.createElement("a"); link.href = URL.createObjectURL(blob); link.download = filename; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 0); }
+function csvCell(value) { const text = String(value); return /[",\n]/.test(text) ? `"${text.replace(/"/g,'""')}"` : text; }
+function downloadFile(filename,blob) {
+  const link=document.createElement("a"); const url=URL.createObjectURL(blob);
+  link.href=url; link.download=filename; link.hidden=true; document.body.append(link); link.click();
+  setTimeout(()=>{URL.revokeObjectURL(url);link.remove();},1000);
+}
+function downloadCSV(filename, lines) { downloadFile(filename,new Blob([lines.map((row) => row.map(csvCell).join(",")).join("\n") + "\n"], { type:"text/csv;charset=utf-8" })); }
 
 function renderAssignmentView() {
   const session = readSession();
@@ -719,7 +724,7 @@ function openLibrarySession(id) {
 
 function duplicateLibrarySession(id) {
   const source=readLibrary().find((item)=>item.id===id); if(!source) return;
-  const copy=structuredClone(source); copy.id=makeId(); copy.name=`${sessionDisplayName(source)} Copy`;
+  const copy=JSON.parse(JSON.stringify(source)); copy.id=makeId(); copy.name=`${sessionDisplayName(source)} Copy`;
   copy.createdAt=new Date().toISOString(); delete copy.updatedAt; saveSession(copy);
   editingSessionId=copy.id; renderLibrary();
   document.querySelector("#library-message").textContent=`${copy.name} was created and is now the current session.`;
@@ -826,11 +831,12 @@ document.querySelector("#complete-entry").addEventListener("click", () => {
 document.querySelectorAll("[data-masterpoint-colour]").forEach((button)=>button.addEventListener("click",()=>{const session=readSession();if(!session)return;session.masterpointColour=button.dataset.masterpointColour;saveSession(session);renderResults();}));
 document.querySelector("#export-travellers").addEventListener("click",()=>{const session=readSession();if(!session||!session.assignmentsConfirmedAt)return;downloadCSV(`${safeFilename(sessionDisplayName(session))}_Travellers.csv`,travellersCSV(session));});
 document.querySelector("#export-results").addEventListener("click",()=>{const session=readSession();if(!session||!sessionIsComplete(session))return;downloadCSV(`${safeFilename(sessionDisplayName(session))}_Final_Results.csv`,finalResultsCSV(session));});
+document.querySelectorAll("[data-print-view]").forEach((button)=>button.addEventListener("click",()=>globalThis.print()));
 
 document.querySelector("#download-backup").addEventListener("click",()=>{
   const backup={format:"BridgeAnt Backup",version:1,exportedAt:new Date().toISOString(),sessions:readLibrary(),members:readMembers()};
   const blob=new Blob([JSON.stringify(backup,null,2)],{type:"application/json;charset=utf-8"});
-  const link=document.createElement("a"); link.href=URL.createObjectURL(blob); link.download=`BridgeAnt_Backup_${new Date().toISOString().slice(0,10)}.json`; link.click(); URL.revokeObjectURL(link.href);
+  downloadFile(`BridgeAnt_Backup_${new Date().toISOString().slice(0,10)}.json`,blob);
 });
 document.querySelector("#restore-backup").addEventListener("click",()=>document.querySelector("#backup-file").click());
 document.querySelector("#backup-file").addEventListener("change",async(event)=>{

@@ -122,7 +122,7 @@
 
       <section class="view" data-view-panel="tcards" aria-labelledby="tcards-heading">
         <section class="cards-page panel">
-          <div class="cards-toolbar"><div><span class="status-label">Stage 4 · Howell guides</span><h1 id="tcards-heading">Table cards</h1><p id="tcards-description">Prepare a Howell session to generate table guides.</p></div><button class="primary-button" id="export-tcards" type="button">Export tCards CSV</button></div>
+          <div class="cards-toolbar"><div><span class="status-label">Stage 4 · Howell guides</span><h1 id="tcards-heading">Table cards</h1><p id="tcards-description">Prepare a Howell session to generate table guides.</p></div><div class="guide-actions"><button class="secondary-button" type="button" data-print-view>Print tCards</button><button class="primary-button" id="export-tcards" type="button">Export tCards CSV</button></div></div>
           <div class="movement-notice is-hidden" id="tcards-notice"></div>
           <div class="cards-grid table-cards-grid" id="tcards-grid"></div>
         </section>
@@ -130,7 +130,7 @@
 
       <section class="view" data-view-panel="icards" aria-labelledby="icards-heading">
         <section class="cards-page panel">
-          <div class="cards-toolbar"><div><span class="status-label">Stage 4 · Howell guides</span><h1 id="icards-heading">Individual cards</h1><p id="icards-description">Prepare a Howell session to generate pair guides.</p></div><button class="primary-button" id="export-icards" type="button">Export iCards CSV</button></div>
+          <div class="cards-toolbar"><div><span class="status-label">Stage 4 · Howell guides</span><h1 id="icards-heading">Individual cards</h1><p id="icards-description">Prepare a Howell session to generate pair guides.</p></div><div class="guide-actions"><button class="secondary-button" type="button" data-print-view>Print iCards</button><button class="primary-button" id="export-icards" type="button">Export iCards CSV</button></div></div>
           <div class="movement-notice is-hidden" id="icards-notice"></div>
           <div class="cards-grid individual-cards-grid" id="icards-grid"></div>
         </section>
@@ -182,6 +182,7 @@
                 <button id="masterpoint-green" type="button" data-masterpoint-colour="green">Green</button>
                 <button id="masterpoint-red" type="button" data-masterpoint-colour="red">Red</button>
               </div>
+              <button class="secondary-button" type="button" data-print-view>Print Results</button>
               <button class="secondary-button" id="export-travellers" type="button">Export Travellers CSV</button>
               <button class="primary-button" id="export-results" type="button">Export Results CSV</button>
             </div>

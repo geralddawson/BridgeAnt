@@ -1113,6 +1113,13 @@ p {
   justify-content: flex-end;
 }
 
+.guide-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
 .masterpoint-picker {
   display: inline-flex;
   padding: 4px;
@@ -1518,5 +1525,68 @@ p {
 
   .spinner {
     animation: none;
+  }
+}
+
+@media print {
+  @page {
+    size: landscape;
+    margin: 12mm;
+  }
+
+  body {
+    min-width: 0;
+    color: #000;
+    background: #fff;
+  }
+
+  .topbar,
+  .view:not(.is-visible),
+  .guide-actions,
+  .results-actions,
+  .movement-notice,
+  .results-note {
+    display: none !important;
+  }
+
+  .workspace,
+  .view.is-visible {
+    width: 100%;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    display: block;
+  }
+
+  .panel,
+  .movement-card,
+  .results-field {
+    border-color: #999;
+    box-shadow: none;
+    background: #fff;
+  }
+
+  .cards-page,
+  .results-page {
+    min-height: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .cards-toolbar,
+  .results-toolbar {
+    margin-bottom: 8mm;
+  }
+
+  .movement-card,
+  .results-field {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .table-cards-grid,
+  .individual-cards-grid,
+  .results-fields {
+    gap: 8mm;
   }
 }
