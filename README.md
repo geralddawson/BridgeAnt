@@ -54,12 +54,12 @@ Safari on macOS is the currently confirmed browser. The implementation is writte
 
 ## Deployment
 
-Deploy the contents of `dist` as a static site. The repository can be connected to services such as Cloudflare Pages with:
+BridgeAnt is configured for Cloudflare Workers Static Assets in `wrangler.jsonc`. Cloudflare Workers Builds can connect directly to this GitHub repository and deploy automatically whenever `main` changes.
 
 - Build command: none
-- Build output directory: `dist`
+- Deploy command: `npx wrangler deploy`
+- Static assets directory: `./dist`
 
 ## Project status
 
 BridgeAnt is usable but remains under active development and club testing. Back up important session data before clearing browser storage or changing computers.
-
